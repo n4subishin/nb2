@@ -240,6 +240,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
     <div class="spacer"></div>
     <button id="btnOpen">ファイルを開く</button>
     <button id="btnSaveFile">ファイルに保存</button>
+    <button class="primary" id="btnDrive" hidden>書き込み用ファイルを作る</button>
     <button class="primary" id="btnWrite" disabled>キーボードに書き込む</button>
   </div>
 </div>
@@ -263,7 +264,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
     </div>
   </div>
 </div>
-<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<input type="file" id="fileIn" hidden>
 <input type="file" id="fileProf" accept=".json,application/json" hidden>
 <div class="toast" id="toast" role="status"></div>
 
@@ -560,7 +561,10 @@ function demoConfig() {
   /* 1 2 3 4 5 6 | 7 8 9 0 A B */
   const p1 = mk('デモ（数字）', [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 4, 5].map(u => K(u)));
   const p2 = mk('デモ（文字）', [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(u => K(u)));
-  return { startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], sleepMin: 0, profiles: [p1, p2, defaultConfig().profiles[1]] };
+  /* holding keys 1 + 2 resets the demo; clear layer 1's "next profile" on key 1 so that it does not switch on the way */
+  const [, media, clip] = defaultConfig().profiles;
+  [media, clip].forEach(p => { p.layers[1][4].key[0] = blankProfile('').layers[1][4].key[0]; });
+  return { startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], sleepMin: 0, profiles: [p1, clip, p2, media] };
 }
 
 /* ---- binary format ---- */
@@ -730,7 +734,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
 const LAYER_NAMES = ['基本', 'レイヤー1', 'レイヤー2', 'レイヤー3'];
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 /* ---------- small storage (per browser; may be unavailable) ---------- */
 const store = {
@@ -1397,6 +1401,8 @@ function renderSaveBar() {
   const dirty = isDirty();
   const w = $('btnWrite');
   w.disabled = !S.dev || !dirty;
+  const viaDrive = !S.dev && !HAS_USB && !HAS_BLE;   /* iPad: Safari, Chrome, Brave ... */
+  w.hidden = viaDrive; $('btnDrive').hidden = !viaDrive;
   const s = $('saveState');
   s.className = '';
   if (!S.dev) { s.className = 'hint'; s.textContent = 'キーボードにつないでいません（ファイルには保存できます）'; }
@@ -1574,8 +1580,22 @@ function fixProfileRefs(removed) {
     });
   }))));
 }
-function download(name, text) {
-  const blob = new Blob([text], { type: 'application/json' });
+/* for browsers that cannot talk to the keyboard: a file to put on the keyboard's USB drive "NB2" */
+async function makeDriveFile() {
+  const name = 'nb2-' + today() + '.nb2', type = 'application/octet-stream', bytes = new Uint8Array(M.encode(S.cfg));
+  try {
+    const f = new File([bytes], name, { type });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      await navigator.share({ files: [f] });
+      toast('「NB2」に保存できたら、キーボードの LED が 5 回光ります。', 7000);
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  download(name, bytes, type);
+  toast('ダウンロードしました。「ファイル」アプリで、このファイルを「NB2」へコピーしてください。', 9000);
+}
+function download(name, text, type) {
+  const blob = new Blob([text], { type: type || 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -1601,6 +1621,7 @@ function bind() {
   $('selExt').innerHTML = '<option value="auto">自動（キーボードに聞く）</option><option value="right">右</option><option value="left">左</option><option value="none">なし</option>';
   $('selExt').onchange = e => { S.prefs.ext = e.target.value; savePrefs(); renderBoard(); renderEditor(); };
   $('btnWrite').onclick = writeToKeyboard;
+  $('btnDrive').onclick = makeDriveFile;
   $('btnSaveFile').onclick = () => download('nb2-設定-' + today() + '.json', M.toFileJSON(S.cfg));
   $('btnOpen').onclick = () => $('fileIn').click();
   $('fileIn').onchange = async e => {
@@ -1608,7 +1629,9 @@ function bind() {
     e.target.value = '';
     if (!f) return;
     try {
-      const cfg = M.fromFileJSON(await f.text());
+      const raw = new Uint8Array(await f.arrayBuffer());
+      const bin = raw[0] === 0x4D && raw[1] === 0x4B && raw[2] === 0x43 && raw[3] === 0x46;   /* .nb2, e.g. NOW.NB2 on the drive */
+      const cfg = bin ? M.decode(raw) : M.fromFileJSON(new TextDecoder().decode(raw));
       if (!confirm('「' + f.name + '」を開きます。今の画面の設定は置き換わります。よろしいですか？')) return;
       S.cfg = cfg; S.prof = 0; S.layer = 0;
       afterEdit();
@@ -1727,8 +1750,11 @@ function showSupportBanner() {
   b.hidden = false;
   if (isIOS()) {
     b.className = 'banner info';
-    b.innerHTML = '<b>iPad では、無料アプリ「Bluefy」でこのページを開くと設定できます。</b> App Store で「Bluefy」を入れ、このページのアドレスを Bluefy で開いて「Bluetooth でつなぐ」を押してください（Safari や Chrome ではつなげません）。' +
-      '<br>つながなくても、設定を作ってファイルに保存することはできます。';
+    b.innerHTML = '<b>iPad では、USB ケーブルで書き込めます（アプリはいりません）。</b><ol style="margin:6px 0 6px 1.4em;padding:0">' +
+      '<li>キーボードの<b>手前・右のキーを押したまま</b>、USB ケーブルを iPad につなぐ。LED が 3 回光ったら指を離す</li>' +
+      '<li>下の図でキーを選び、動きを変える（今の設定から始めるときは「ファイルを開く」→「NB2」の <b>NOW.NB2</b>）</li>' +
+      '<li>「<b>書き込み用ファイルを作る</b>」→「<b>"ファイル"に保存</b>」→「<b>NB2</b>」を選んで保存。LED が 5 回光ったら完了</li></ol>' +
+      'ファームウェア 1.3.0 以降で使えます。無料アプリ「Bluefy」でこのページを開くと、Bluetooth でも設定できます。';
   } else if (/Android/i.test(navigator.userAgent)) {
     b.innerHTML = '<b>このブラウザではキーボードにつなげません。</b> Android では <b>Google Chrome</b>（最新版）でこのページを開いてください。';
   } else {

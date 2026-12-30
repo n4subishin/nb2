@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nb.2 設定ツール</title>
+<style>
+:root{
+  --bg:#f6f5f2; --card:#fff; --ink:#22211f; --sub:#5c5a55; --mute:#8a877f; --line:#e3e0d9; --line2:#cfcbc2;
+  --acc:#2f6fdb; --acc-bg:#e9f0fd; --ok:#1f8a5a; --ok-bg:#e6f4ec; --warn:#a86400; --warn-bg:#fdf1dc; --bad:#b4372f; --bad-bg:#fbe9e7;
+  --key:#fbfaf7; --hole:#efece5; --flash:#ffd76a; --r:10px;
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo","Noto Sans JP",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line2);background:#fff;border-radius:8px;padding:7px 14px}
+button:hover{border-color:var(--sub)}
+button:focus-visible,select:focus-visible,input:focus-visible,.slot:focus-visible{outline:3px solid #9cbcf5;outline-offset:2px}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.primary:hover{filter:brightness(1.08)}
+button.danger{color:var(--bad);border-color:#e6b5b0}
+button.small{padding:3px 10px;font-size:13px}
+button:disabled{opacity:.45;cursor:default}
+select{border:1px solid var(--line2);border-radius:8px;padding:6px 8px;background:#fff}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px 60px}
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.02em}
+h1 small{font-weight:400;color:var(--mute);font-size:12px;margin-left:6px}
+h2{font-size:16px;margin:0 0 10px}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#c9c5bc;display:inline-block}
+.dot.on{background:var(--ok)}
+.pill{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12.5px;white-space:nowrap}
+.spacer{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:16px}
+.banner{border-radius:12px;padding:12px 16px;margin-top:16px;font-size:14px}
+.banner.warn{background:var(--warn-bg);border:1px solid #f0d49e}
+.banner.info{background:var(--acc-bg);border:1px solid #c7d8f8}
+.banner.bad{background:var(--bad-bg);border:1px solid #f0c0ba}
+.banner b{font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:10px}
+.step{display:flex;gap:10px;align-items:flex-start}
+.step .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tab{border-radius:999px;padding:6px 14px;background:#fff}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tab .live{font-size:11px;background:var(--ok);color:#fff;border-radius:999px;padding:0 7px;margin-left:6px}
+.tab.on .live{background:#5fd39b;color:#10331f}
+.hint{color:var(--sub);font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(330px,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+
+/* board */
+.boards{display:flex;gap:26px;justify-content:center;align-items:flex-start;padding:10px 0 4px;flex-wrap:wrap}
+.board{position:relative;width:236px}
+.board .title{text-align:center;font-size:13px;color:var(--sub);margin-bottom:6px}
+.pcb{position:relative;background:#e8f0e6;border:2px solid #b9cdb4;border-radius:16px;padding:10px 12px 12px}
+.board.ext .pcb{background:#eef0f6;border-color:#bcc3d6}
+.board.off{opacity:.42}
+.grip{height:62px;border:2px dashed #a9bfa3;border-radius:10px;display:grid;place-items:center;font-size:12px;color:#6a8064;margin-bottom:10px;text-align:center;line-height:1.3}
+.board.ext .grip{border-color:#b0b8cc;color:#6c7590}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.slot{position:relative;aspect-ratio:1/1;border-radius:10px;border:1.5px solid var(--line2);background:var(--key);padding:6px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;user-select:none;transition:box-shadow .12s,background .12s}
+.slot:hover{border-color:var(--sub)}
+.slot.sel{border-color:var(--acc);box-shadow:0 0 0 3px #b9cff7}
+.slot.flash{background:var(--flash)!important}
+.slot .kind{position:absolute;top:4px;left:6px;font-size:10.5px;color:var(--mute)}
+.slot .kind.det{color:var(--ok);font-weight:700}
+.slot .act{font-size:13px;font-weight:600;line-height:1.25;word-break:break-word}
+.slot .act.dim{color:var(--mute);font-weight:400}
+.slot .multi{font-size:11px;line-height:1.3;color:var(--sub)}
+.griprow{display:grid;grid-template-columns:58px 1fr 58px;gap:6px;margin-bottom:10px}
+.griprow .grip{margin:0}
+.side{aspect-ratio:auto;height:62px;padding:3px}
+.side .act{font-size:11px}
+.side .kind{display:none}
+
+/* editor */
+.ed-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.kinds{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.kinds button{padding:5px 11px;font-size:13.5px}
+.kinds button.on{background:var(--acc-bg);border-color:var(--acc);color:#123f91;font-weight:600}
+.kinds button .det{color:var(--ok);font-size:11px;margin-left:4px}
+.inputs{display:flex;flex-direction:column;gap:8px}
+.inp{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center}
+.inp .lab{font-size:14px;color:var(--sub)}
+.inp button{text-align:left;padding:9px 12px;font-weight:600;min-height:42px}
+.inp button.empty{font-weight:400;color:var(--mute)}
+.inp.dim{opacity:.45}
+.motion{background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
+.motion label{font-size:14px}
+.radio{display:flex;gap:6px;flex-wrap:wrap}
+.radio button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.live-line{min-height:22px;font-size:13px;color:var(--sub);margin-top:8px}
+
+/* rules */
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.rule{display:flex;flex-direction:column;gap:4px;font-size:14px}
+
+/* footer bar */
+.savebar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);margin-top:20px;z-index:4}
+.savebar .wrap{display:flex;gap:10px;align-items:center;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.unsaved{color:var(--warn);font-weight:600;font-size:14px}
+.saved{color:var(--ok);font-size:14px}
+
+/* picker */
+.modal-back{position:fixed;inset:0;background:rgba(30,28,24,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal-back.open{display:flex}
+.modal{background:#fff;border-radius:16px;width:min(860px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden}
+.modal .top{padding:14px 18px 6px;border-bottom:1px solid var(--line)}
+.modal .body{padding:14px 18px;overflow:auto;flex:1}
+.modal .foot{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.preview{font-size:17px;font-weight:700}
+.preview small{font-weight:400;color:var(--mute);font-size:13px}
+.group{margin-bottom:12px}
+.group h3{font-size:13px;color:var(--sub);margin:0 0 6px;font-weight:600}
+.keys{display:flex;flex-wrap:wrap;gap:6px}
+.keys button{padding:6px 10px;min-width:42px;font-size:14px}
+.keys button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.mods{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mods label{display:flex;gap:5px;align-items:center;border:1px solid var(--line2);border-radius:8px;padding:4px 10px;cursor:pointer;font-size:14px}
+.mods input{width:16px;height:16px}
+.capture{border:2px dashed var(--acc);border-radius:12px;padding:26px;text-align:center;font-size:16px;color:#123f91;background:var(--acc-bg);cursor:text}
+.capture:focus{outline:none;background:#dce8fd}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+.presets button{text-align:left}
+.presets button small{display:block;color:var(--mute);font-size:12px}
+.presets button.primary small{color:#dce7ff}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+details summary{cursor:pointer;color:var(--sub);font-size:14px}
+.kbd{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:12.5px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Nb.2 設定ツール<small id="ver"></small></h1>
+    <div class="status" id="status" aria-live="polite"><span class="dot" id="dot"></span><span id="stText">キーボードにつながっていません</span></div>
+    <div class="spacer"></div>
+    <button class="primary" id="btnConnect">USB でつなぐ</button>
+    <button class="primary" id="btnBle">Bluetooth でつなぐ</button>
+    <button id="btnDisc" hidden>切断</button>
+    <button id="btnDemo" title="キーボードがなくても画面を試せます">つながずに試す</button>
+    <a href="manual.html" target="_blank" rel="noopener" id="lnkManual"><button>説明書</button></a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="noConnect" class="banner bad" hidden></div>
+
+  <section class="card" id="welcome">
+    <div class="row"><h2 style="margin:0">はじめに</h2><div class="spacer"></div><button class="small" id="btnHideWelcome">閉じる</button></div>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><div><b>キーボードにつなぐ</b><br><span class="hint">USB ケーブルでつないで「USB でつなぐ」、またはケーブルなしで「Bluetooth でつなぐ」を押し、出てきた一覧から Nb.2 を選びます。</span></div></div>
+      <div class="step"><span class="n">2</span><div><b>変えたいキーを選ぶ</b><br><span class="hint">下の図のキーを押して、右側で「何をするか」を選びます。キーボードのキーを実際に押すと、図のその場所が光ります。</span></div></div>
+      <div class="step"><span class="n">3</span><div><b>書き込む</b><br><span class="hint">いちばん下の「キーボードに書き込む」を押すと、すぐに使えます。設定はキーボードの中に残ります。</span></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2 style="margin-bottom:4px">プロファイル <span class="hint">（「○○用」のように、設定のセットをいくつも持てます）</span></h2>
+      </div>
+      <div class="row">
+        <label class="hint" for="selLayout">表示</label>
+        <select id="selLayout"><option value="jis">日本語キーボード</option><option value="us">英語キーボード</option></select>
+        <label class="hint" for="selOs">使う機器</label>
+        <select id="selOs"></select>
+      </div>
+    </div>
+    <div class="tabs" id="profTabs"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="small" id="btnProfRename">名前を変える</button>
+      <button class="small" id="btnProfCopy">複製する</button>
+      <button class="small" id="btnProfUse" title="キーボードで今使うプロファイルをこれにします">今これを使う</button>
+      <button class="small" id="btnProfSwap" title="Windows 用の設定を Mac・iPad 用にするとき（またはその逆）に使います">Ctrl と ⌘ を入れかえ</button>
+      <button class="small" id="btnProfExport">このプロファイルをファイルに</button>
+      <button class="small" id="btnProfImport">ファイルから追加</button>
+      <button class="small danger" id="btnProfDelete">削除</button>
+    </div>
+  </section>
+
+  <div class="layout">
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="tabs" id="layerTabs" role="tablist" aria-label="レイヤー"></div>
+        <div class="row">
+          <label class="hint" for="selExt">サブ</label>
+          <select id="selExt"><option value="right">右につなぐ</option><option value="left">左につなぐ</option><option value="none">なし</option></select>
+        </div>
+      </div>
+      <p class="hint" id="layerHint" style="margin:8px 0 0"></p>
+      <div class="boards" id="boards"></div>
+      <p class="hint" style="text-align:center;margin:6px 0 0">図は使うときの向きです（持ち手が奥）。</p>
+      <div style="margin-top:14px">
+        <div class="row" style="justify-content:space-between"><label for="tryBox"><b>試し打ち</b> <span class="hint">ここを押してからキーボードのキーを押すと、文字が出ます</span></label><button class="small" id="btnTryClear">消す</button></div>
+        <textarea id="tryBox" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:22px;padding:10px"></textarea>
+      </div>
+    </section>
+
+    <section class="card" id="editor"></section>
+  </div>
+
+  <section class="card">
+    <h2>つないだ相手で自動で切り替える</h2>
+    <p class="hint" style="margin-top:-4px">たとえば「会社のパソコン（USB）ではいつもの、iPad（Bluetooth 2）では動画用」のように決めておけます。</p>
+    <div class="rules" id="rules"></div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>キーボードの操作（Bluetooth・初期化・ファームウェア更新）</summary>
+      <div style="margin-top:12px" class="row">
+        <span class="hint">Bluetooth の接続先：</span>
+        <button class="small" data-bt="0">Bluetooth 1</button>
+        <button class="small" data-bt="1">Bluetooth 2</button>
+        <button class="small" data-bt="2">Bluetooth 3</button>
+      </div>
+      <p class="hint">新しい機器とつなぐときは、空いている番号を選んでから、その機器の Bluetooth 設定で「Nb.2-番号」を選びます。</p>
+      <div class="row">
+        <button class="small" id="btnFactory">初期設定に戻す</button>
+        <button class="small" id="btnBoot">ファームウェア更新モードにする</button>
+        <button class="small" id="btnReload">キーボードから読み直す</button>
+      </div>
+      <p class="hint">「ファームウェア更新モード」にすると、パソコンに USB メモリのようなドライブ（XIAO-SENSE など）が出ます。そこに新しいファームウェア（.uf2）をドラッグします。</p>
+    </details>
+  </section>
+</main>
+
+<div class="savebar">
+  <div class="wrap">
+    <span id="saveState" class="hint">まだキーボードとつないでいません</span>
+    <div class="spacer"></div>
+    <button id="btnOpen">ファイルを開く</button>
+    <button id="btnSaveFile">ファイルに保存</button>
+    <button class="primary" id="btnWrite" disabled>キーボードに書き込む</button>
+  </div>
+</div>
+
+<div class="modal-back" id="picker" role="dialog" aria-modal="true" aria-labelledby="pkTitle">
+  <div class="modal">
+    <div class="top">
+      <div class="row" style="justify-content:space-between">
+        <h2 id="pkTitle" style="margin:0">何をするか選ぶ</h2>
+        <button class="small" id="pkClose" aria-label="閉じる">✕</button>
+      </div>
+      <div class="tabs" id="pkTabs" style="margin:10px 0 8px"></div>
+    </div>
+    <div class="body" id="pkBody"></div>
+    <div class="foot">
+      <div class="preview" id="pkPreview"></div>
+      <div class="spacer"></div>
+      <button id="pkClear"></button>
+      <button id="pkCancel">やめる</button>
+      <button class="primary" id="pkOk">決定</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<input type="file" id="fileProf" accept=".json,application/json" hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* Nb.2 settings model, binary format and labels.
+ * Used by the setup page (browser) and by tools/gen_default.js (Node) to make the firmware's
+ * built-in default settings, so both always agree on the format.
+ * MIT License */
+(function (root) {
+'use strict';
+
+const FORMAT_VERSION = 1;
+const MAX_PROFILES = 8;
+const N_LAYERS = 4;
+const N_SLOTS = 16;
+const NAME_BYTES = 24;
+const MAX_BLOB = 16384;
+
+/* ---- slots (holes).  Positions are in "use" orientation: grip (XIAO) away from you. ---- */
+const SLOTS = [
+  { id: 0, board: 'main', name: 'メイン 手前・右', col: 1, row: 2 },
+  { id: 1, board: 'main', name: 'メイン 手前・左', col: 0, row: 2 },
+  { id: 2, board: 'main', name: 'メイン 中・右', col: 1, row: 1 },
+  { id: 3, board: 'main', name: 'メイン 中・左', col: 0, row: 1 },
+  { id: 4, board: 'main', name: 'メイン 奥・右', col: 1, row: 0 },
+  { id: 5, board: 'main', name: 'メイン 奥・左', col: 0, row: 0 },
+  { id: 6, board: 'main', name: 'メイン 側面・右', side: 'right' },
+  { id: 7, board: 'main', name: 'メイン 側面・左', side: 'left' },
+  { id: 8, board: 'ext', name: 'サブ 手前・右', col: 1, row: 2 },
+  { id: 9, board: 'ext', name: 'サブ 手前・左', col: 0, row: 2 },
+  { id: 10, board: 'ext', name: 'サブ 中・右', col: 1, row: 1 },
+  { id: 11, board: 'ext', name: 'サブ 中・左', col: 0, row: 1 },
+  { id: 12, board: 'ext', name: 'サブ 奥・右', col: 1, row: 0 },
+  { id: 13, board: 'ext', name: 'サブ 奥・左', col: 0, row: 0 },
+  { id: 14, board: 'ext', name: 'サブ 側面・右', side: 'right' },
+  { id: 15, board: 'ext', name: 'サブ 側面・左', side: 'left' },
+];
+
+/* holes that exist on this keyboard: the side-key positions (6, 7, 14, 15) are not used */
+const USED_SLOTS = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13];
+/* the product has mechanical keys only (since 2026-12-30). Modules stay in the format and the firmware, and show up
+   in the page only when the keyboard reports one. To offer them again: ['key', 'dpad', 'enc', 'wheel'] */
+const USED_KINDS = ['key'];
+
+/* ---- what can sit in a hole ---- */
+const KINDS = [
+  { id: 0, key: 'key', name: 'キー', inputs: ['押す'] },
+  { id: 1, key: 'dpad', name: '十字キー', inputs: ['上', '下', '左', '右', '押し込み'] },
+  { id: 2, key: 'enc', name: 'ダイヤル', inputs: ['右に回す', '左に回す'] },
+  { id: 3, key: 'wheel', name: 'ホイール', inputs: ['奥へ回す', '手前へ回す'] },
+  { id: 4, key: 'jog', name: 'ジョグボール', inputs: ['上', '下', '左', '右'] },
+  { id: 5, key: 'tb', name: 'トラックボール', inputs: ['上', '下', '左', '右'] },
+];
+/* module type byte on the bus -> kind id */
+const MODULE_TYPE_TO_KIND = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 };
+const MOTION_MODES = ['マウスカーソル', 'スクロール', '上下左右に割り当て'];
+
+/* ---- actions: {t, a, b, c}; null = "same as the layer below" (or nothing on layer 0) ---- */
+const A = {
+  NONE: 0, KEY: 1, MEDIA: 2, MOUSE_BTN: 3, MOUSE_MOVE: 4, SCROLL: 5,
+  LAYER: 6, PROFILE: 7, CONN: 8, BLOCK: 9,
+};
+
+/* keyboard usages: [usage, US label, JIS label, group] */
+const KEYS = [];
+(function () {
+  const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (let i = 0; i < 26; i++) KEYS.push([4 + i, L[i], L[i], '文字']);
+  const D = '1234567890';
+  for (let i = 0; i < 10; i++) KEYS.push([30 + i, D[i], D[i], '数字']);
+  KEYS.push(
+    [40, 'Enter', 'Enter', '編集'], [41, 'Esc', 'Esc', '編集'], [42, 'Backspace', 'Backspace', '編集'],
+    [43, 'Tab', 'Tab', '編集'], [44, 'スペース', 'スペース', '編集'],
+    [45, '-', '-', '記号'], [46, '=', '^', '記号'], [47, '[', '@', '記号'], [48, ']', '[', '記号'],
+    [49, '\\', ']', '記号'], [50, '#', ']', '記号'], [51, ';', ';', '記号'], [52, "'", ':', '記号'],
+    [53, '`', '半角/全角', '記号'], [54, ',', ',', '記号'], [55, '.', '.', '記号'], [56, '/', '/', '記号'],
+    [57, 'Caps Lock', 'Caps Lock', '編集']);
+  for (let i = 0; i < 12; i++) KEYS.push([58 + i, 'F' + (i + 1), 'F' + (i + 1), 'ファンクション']);
+  KEYS.push(
+    [70, 'Print Screen', 'Print Screen', '編集'], [71, 'Scroll Lock', 'Scroll Lock', '編集'],
+    [72, 'Pause', 'Pause', '編集'], [73, 'Insert', 'Insert', '編集'], [74, 'Home', 'Home', '移動'],
+    [75, 'Page Up', 'Page Up', '移動'], [76, 'Delete', 'Delete', '編集'], [77, 'End', 'End', '移動'],
+    [78, 'Page Down', 'Page Down', '移動'], [79, '→', '→', '移動'], [80, '←', '←', '移動'],
+    [81, '↓', '↓', '移動'], [82, '↑', '↑', '移動'], [83, 'Num Lock', 'Num Lock', 'テンキー'],
+    [84, 'テンキー /', 'テンキー /', 'テンキー'], [85, 'テンキー *', 'テンキー *', 'テンキー'],
+    [86, 'テンキー -', 'テンキー -', 'テンキー'], [87, 'テンキー +', 'テンキー +', 'テンキー'],
+    [88, 'テンキー Enter', 'テンキー Enter', 'テンキー']);
+  for (let i = 0; i < 9; i++) KEYS.push([89 + i, 'テンキー ' + (i + 1), 'テンキー ' + (i + 1), 'テンキー']);
+  KEYS.push([98, 'テンキー 0', 'テンキー 0', 'テンキー'], [99, 'テンキー .', 'テンキー .', 'テンキー'],
+    [101, 'メニュー', 'メニュー', '編集']);
+  for (let i = 0; i < 12; i++) KEYS.push([104 + i, 'F' + (i + 13), 'F' + (i + 13), 'ファンクション']);
+  KEYS.push(
+    [135, 'ろ（\\）', 'ろ（\\）', '日本語'], [136, 'カタカナ/ひらがな', 'カタカナ/ひらがな', '日本語'],
+    [137, '¥', '¥', '日本語'], [138, '変換', '変換', '日本語'], [139, '無変換', '無変換', '日本語'],
+    [144, 'かな（Mac）', 'かな（Mac）', '日本語'], [145, '英数（Mac）', '英数（Mac）', '日本語']);
+})();
+const KEY_BY_USAGE = {};
+KEYS.forEach(k => { KEY_BY_USAGE[k[0]] = k; });
+
+/* KeyboardEvent.code -> usage, for "press the key you want" */
+const CODE_TO_USAGE = (function () {
+  const m = {};
+  for (let i = 0; i < 26; i++) m['Key' + String.fromCharCode(65 + i)] = 4 + i;
+  for (let i = 1; i <= 9; i++) m['Digit' + i] = 29 + i;
+  m.Digit0 = 39;
+  Object.assign(m, {
+    Enter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44, Minus: 45, Equal: 46,
+    BracketLeft: 47, BracketRight: 48, Backslash: 49, Semicolon: 51, Quote: 52, Backquote: 53,
+    Comma: 54, Period: 55, Slash: 56, CapsLock: 57, PrintScreen: 70, ScrollLock: 71, Pause: 72,
+    Insert: 73, Home: 74, PageUp: 75, Delete: 76, End: 77, PageDown: 78, ArrowRight: 79,
+    ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, NumLock: 83, NumpadDivide: 84, NumpadMultiply: 85,
+    NumpadSubtract: 86, NumpadAdd: 87, NumpadEnter: 88, Numpad0: 98, NumpadDecimal: 99,
+    ContextMenu: 101, IntlRo: 135, KanaMode: 136, IntlYen: 137, Convert: 138, NonConvert: 139,
+    Lang1: 144, Lang2: 145,
+  });
+  for (let i = 1; i <= 9; i++) m['Numpad' + i] = 88 + i;
+  for (let i = 1; i <= 24; i++) m['F' + i] = i <= 12 ? 57 + i : 91 + i;
+  return m;
+})();
+const CODE_TO_MOD = {
+  ControlLeft: 0x01, ShiftLeft: 0x02, AltLeft: 0x04, MetaLeft: 0x08,
+  ControlRight: 0x10, ShiftRight: 0x20, AltRight: 0x40, MetaRight: 0x80,
+};
+
+const MEDIA = [
+  [0xCD, '再生/一時停止'], [0xB5, '次の曲'], [0xB6, '前の曲'], [0xB7, '停止'],
+  [0xE2, 'ミュート'], [0xE9, '音量を上げる'], [0xEA, '音量を下げる'],
+  [0x6F, '画面を明るく'], [0x70, '画面を暗く'], [0x192, '電卓'], [0x18A, 'メール'],
+  [0x221, '検索'], [0x223, 'ブラウザのホーム'], [0x224, 'ブラウザの戻る'], [0x225, 'ブラウザの進む'],
+  [0x227, 'ページの再読み込み'],
+];
+const MOUSE_BUTTONS = [[1, '左クリック'], [2, '右クリック'], [4, 'ホイールクリック'], [8, '戻る（サイドボタン）'], [16, '進む（サイドボタン）']];
+
+/* ---- helpers to make actions ---- */
+const MOD = { CTRL: 0x01, SHIFT: 0x02, ALT: 0x04, GUI: 0x08 };
+const act = {
+  key: (usage, mods) => ({ t: A.KEY, a: mods || 0, b: usage, c: 0 }),
+  media: (u) => ({ t: A.MEDIA, a: u & 0xFF, b: (u >> 8) & 0xFF, c: 0 }),
+  mbtn: (bits) => ({ t: A.MOUSE_BTN, a: bits, b: 0, c: 0 }),
+  move: (dx, dy) => ({ t: A.MOUSE_MOVE, a: dx & 0xFF, b: dy & 0xFF, c: 0 }),
+  scroll: (v, h) => ({ t: A.SCROLL, a: v & 0xFF, b: (h || 0) & 0xFF, c: 0 }),
+  layerHold: (l) => ({ t: A.LAYER, a: 0, b: l, c: 0 }),
+  layerToggle: (l) => ({ t: A.LAYER, a: 1, b: l, c: 0 }),
+  profile: (p) => ({ t: A.PROFILE, a: 0, b: p, c: 0 }),
+  profileNext: () => ({ t: A.PROFILE, a: 1, b: 0, c: 0 }),
+  profilePrev: () => ({ t: A.PROFILE, a: 2, b: 0, c: 0 }),
+  bt: (slot) => ({ t: A.CONN, a: 0, b: slot, c: 0 }),
+  btClear: () => ({ t: A.CONN, a: 1, b: 0, c: 0 }),
+  outUsb: () => ({ t: A.CONN, a: 2, b: 0, c: 0 }),
+  outBle: () => ({ t: A.CONN, a: 3, b: 0, c: 0 }),
+  outToggle: () => ({ t: A.CONN, a: 4, b: 0, c: 0 }),
+  block: () => ({ t: A.BLOCK, a: 0, b: 0, c: 0 }),
+};
+const s8 = v => (v & 0x80 ? v - 256 : v);
+
+function modText(m, mac) {
+  const p = [];
+  if (m & 0x11) p.push(mac ? 'control' : 'Ctrl');
+  if (m & 0x22) p.push('Shift');
+  if (m & 0x44) p.push(mac ? 'option' : 'Alt');
+  if (m & 0x88) p.push(mac ? '⌘' : 'Win');
+  return p;
+}
+
+/* short text for a button face and a longer one for lists */
+function describe(a, opts) {
+  opts = opts || {};
+  const jis = opts.layout !== 'us';
+  if (!a) return opts.layer ? '（下のレイヤーと同じ）' : '（なし）';
+  switch (a.t) {
+    case A.NONE: return opts.layer ? '（下のレイヤーと同じ）' : '（なし）';
+    case A.BLOCK: return '何もしない';
+    case A.KEY: {
+      const p = modText(a.a, opts.mac);
+      if (a.b) { const k = KEY_BY_USAGE[a.b]; p.push(k ? (jis ? k[2] : k[1]) : 'キー' + a.b); }
+      return p.join(' + ') || '（なし）';
+    }
+    case A.MEDIA: {
+      const u = a.a | (a.b << 8);
+      const m = MEDIA.find(x => x[0] === u);
+      return m ? m[1] : 'メディア ' + u.toString(16);
+    }
+    case A.MOUSE_BTN: {
+      const m = MOUSE_BUTTONS.find(x => x[0] === a.a);
+      return m ? m[1] : 'マウスボタン';
+    }
+    case A.MOUSE_MOVE: {
+      const dx = s8(a.a), dy = s8(a.b);
+      const d = dy < 0 ? '上' : dy > 0 ? '下' : dx < 0 ? '左' : '右';
+      return 'マウスを' + d + 'へ';
+    }
+    case A.SCROLL: {
+      const v = s8(a.a), h = s8(a.b);
+      if (v) return 'スクロール ' + (v > 0 ? '上' : '下') + (Math.abs(v) > 1 ? '×' + Math.abs(v) : '');
+      return '横スクロール ' + (h > 0 ? '右' : '左');
+    }
+    case A.LAYER: return (a.a ? 'レイヤー' + a.b + ' 切り替え' : 'レイヤー' + a.b + '（押している間）');
+    case A.PROFILE:
+      if (a.a === 1) return '次のプロファイル';
+      if (a.a === 2) return '前のプロファイル';
+      return 'プロファイル' + (a.b + 1) + (opts.profileNames && opts.profileNames[a.b] ? '「' + opts.profileNames[a.b] + '」' : '') + 'に切り替え';
+    case A.CONN:
+      return ['Bluetooth ' + (a.b + 1) + ' に切り替え', 'ペアリングを全部消す', 'USB で送る', 'Bluetooth で送る', 'USB / Bluetooth 切り替え'][a.a] || '接続';
+  }
+  return '?';
+}
+
+/* ---- settings model ---- */
+function emptyLayer() {
+  const L = [];
+  for (let s = 0; s < N_SLOTS; s++) {
+    const o = {};
+    KINDS.forEach(k => { o[k.key] = k.inputs.map(() => null); });
+    L.push(o);
+  }
+  return L;
+}
+function defaultSlotSettings() {
+  const r = [];
+  for (let s = 0; s < N_SLOTS; s++) r.push({ tbMode: 0, jogMode: 2, rot: 0, speed: 5 });
+  return r;
+}
+function newProfile(name) {
+  const layers = [];
+  for (let l = 0; l < N_LAYERS; l++) layers.push(emptyLayer());
+  return { name: name, slots: defaultSlotSettings(), layers: layers };
+}
+function setForAllSlots(layer, kind, input, action) {
+  for (let s = 0; s < N_SLOTS; s++) layer[s][kind][input] = action ? Object.assign({}, action) : null;
+}
+function fillModuleDefaults(L0) {
+  const K = act.key;
+  setForAllSlots(L0, 'dpad', 0, K(82)); setForAllSlots(L0, 'dpad', 1, K(81));
+  setForAllSlots(L0, 'dpad', 2, K(80)); setForAllSlots(L0, 'dpad', 3, K(79));
+  setForAllSlots(L0, 'dpad', 4, K(40));
+  setForAllSlots(L0, 'enc', 0, act.media(0xE9)); setForAllSlots(L0, 'enc', 1, act.media(0xEA));
+  setForAllSlots(L0, 'wheel', 0, act.scroll(1)); setForAllSlots(L0, 'wheel', 1, act.scroll(-1));
+}
+function blankProfile(name) {
+  const p = newProfile(name);
+  fillModuleDefaults(p.layers[0]);
+  return p;
+}
+function defaultConfig() {
+  const K = act.key, C = MOD.CTRL;
+  const p1 = newProfile('いつもの');
+  const L0 = p1.layers[0], L1 = p1.layers[1];
+  /* main: paste, copy, redo, undo, save, layer 1 while held (back left) */
+  [K(25, C), K(6, C), K(28, C), K(29, C), K(22, C), act.layerHold(1)].forEach((a, s) => { L0[s].key[0] = a; });
+  /* extension: enter, backspace, delete, tab, esc, shift */
+  [K(40), K(42), K(76), K(43), K(41), K(0, MOD.SHIFT)].forEach((a, i) => { L0[8 + i].key[0] = a; });
+  fillModuleDefaults(L0);
+  /* layer 1 (while the back-left key is held): digits, F keys, next profile */
+  [30, 31, 32, 33].forEach((u, i) => { L1[i].key[0] = K(u); });
+  L1[4].key[0] = act.profileNext();
+  [58, 59, 60, 61, 62, 63].forEach((u, i) => { L1[8 + i].key[0] = K(u); });
+  setForAllSlots(L1, 'enc', 0, act.scroll(1)); setForAllSlots(L1, 'enc', 1, act.scroll(-1));
+
+  const p2 = newProfile('動画・音楽');
+  const M0 = p2.layers[0], M1 = p2.layers[1];
+  [act.media(0xCD), act.media(0xE2), act.media(0xB5), act.media(0xB6), act.media(0xE9), act.layerHold(1)].forEach((a, s) => { M0[s].key[0] = a; });
+  [K(44), K(9), K(79), K(80), K(82), K(81)].forEach((a, i) => { M0[8 + i].key[0] = a; });
+  fillModuleDefaults(M0);
+  M1[3].key[0] = act.media(0xEA);
+  M1[4].key[0] = act.profileNext();
+
+  /* CLIP STUDIO PAINT (Windows shortcuts, Japanese keyboard for [ ]) */
+  const p3 = newProfile('CLIP STUDIO');
+  const P0 = p3.layers[0], P1 = p3.layers[1];
+  /* undo, hand while held, eyedropper while held, eraser, pen, layer 1 while held */
+  [K(29, C), K(44), K(0, MOD.ALT), K(8), K(19), act.layerHold(1)].forEach((a, s) => { P0[s].key[0] = a; });
+  /* extension: brush larger ], brush smaller [, fill, selection, new raster layer, save */
+  [K(50), K(48), K(10), K(16), K(17, C | MOD.SHIFT), K(22, C)].forEach((a, i) => { P0[8 + i].key[0] = a; });
+  fillModuleDefaults(P0);
+  setForAllSlots(P0, 'enc', 0, K(50)); setForAllSlots(P0, 'enc', 1, K(48));   /* brush size ] / [ */
+  /* layer 1: redo, rotate view, deselect, transparent colour, next profile */
+  [K(28, C), K(21), K(7, C), K(6), act.profileNext()].forEach((a, s) => { P1[s].key[0] = a; });
+
+  return {
+    startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], sleepMin: 15,
+    profiles: [p1, p2, p3],
+  };
+}
+
+/* exhibition demo (nb2_demo.uf2): numbered from the back right, as the keyboard lies on the table */
+function demoConfig() {
+  const K = act.key, ORDER = [4, 5, 2, 3, 0, 1, 12, 13, 10, 11, 8, 9];
+  const mk = (name, acts) => {
+    const p = newProfile(name);
+    acts.forEach((a, i) => { p.layers[0][ORDER[i]].key[0] = a; });
+    fillModuleDefaults(p.layers[0]);
+    return p;
+  };
+  /* 1 2 3 4 5 6 | 7 8 9 0 A B */
+  const p1 = mk('デモ（数字）', [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 4, 5].map(u => K(u)));
+  const p2 = mk('デモ（文字）', [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(u => K(u)));
+  return { startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], sleepMin: 0, profiles: [p1, p2, defaultConfig().profiles[1]] };
+}
+
+/* ---- binary format ---- */
+const KIND_INDEX = {}; KINDS.forEach(k => { KIND_INDEX[k.key] = k.id; });
+const CRC_TABLE = (function () {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes, len) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < len; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+const sameAct = (x, y) => (!x && !y) || (x && y && x.t === y.t && x.a === y.a && x.b === y.b && x.c === y.c);
+const utf8 = s => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s) : Buffer.from(s, 'utf8'));
+const fromUtf8 = b => (typeof TextDecoder !== 'undefined' ? new TextDecoder().decode(b) : Buffer.from(b).toString('utf8'));
+function nameBytes(name) {
+  let b = utf8(name || '');
+  if (b.length > NAME_BYTES - 1) {
+    /* cut at a character boundary */
+    let n = NAME_BYTES - 1;
+    while (n > 0 && (b[n] & 0xC0) === 0x80) n--;
+    b = b.slice(0, n);
+  }
+  return b;
+}
+function rule(v) { return v == null || v < 0 ? 0xFF : v; }
+
+function encode(cfg) {
+  const out = [];
+  const u8 = v => out.push(v & 0xFF);
+  const u16 = v => { u8(v); u8(v >> 8); };
+  out.push(0x4D, 0x4B, 0x43, 0x46);  /* "MKCF" */
+  u8(FORMAT_VERSION); u8(cfg.profiles.length); u8(cfg.startProfile || 0); u8(rule(cfg.usbRule));
+  for (let i = 0; i < 3; i++) u8(rule(cfg.bleRule[i]));
+  u8(0); u8(cfg.sleepMin == null ? 15 : cfg.sleepMin); u8(0); u8(0); u8(0);
+  cfg.profiles.forEach(p => {
+    const nb = nameBytes(p.name);
+    for (let i = 0; i < NAME_BYTES; i++) u8(i < nb.length ? nb[i] : 0);
+    for (let s = 0; s < N_SLOTS; s++) {
+      const st = p.slots[s];
+      u8((st.tbMode & 3) | ((st.jogMode & 3) << 2) | ((st.rot & 3) << 4));
+      u8(Math.max(1, Math.min(10, st.speed | 0)));
+    }
+    const entries = [];
+    p.layers.forEach((L, li) => {
+      KINDS.forEach(k => {
+        k.inputs.forEach((_, ii) => {
+          /* most common action over the 16 holes becomes a shared ("all holes") entry */
+          const list = L.map(slot => slot[k.key][ii]);
+          let best = null, bestN = 0;
+          list.forEach(a => {
+            if (!a || a.t === A.NONE) return;
+            const n = list.filter(b => sameAct(a, b)).length;
+            if (n > bestN) { best = a; bestN = n; }
+          });
+          if (bestN < 2) best = null;
+          if (best) entries.push([li, 255, k.id, ii, best]);
+          list.forEach((a, s) => {
+            if (best) {
+              if (sameAct(a, best)) return;
+              entries.push([li, s, k.id, ii, a || { t: A.NONE, a: 0, b: 0, c: 0 }]);
+            } else if (a && a.t !== A.NONE) {
+              entries.push([li, s, k.id, ii, a]);
+            }
+          });
+        });
+      });
+    });
+    u16(entries.length);
+    entries.forEach(e => { u8(e[0]); u8(e[1]); u8(e[2]); u8(e[3]); u8(e[4].t); u8(e[4].a); u8(e[4].b); u8(e[4].c); });
+  });
+  const bytes = new Uint8Array(out.length + 4);
+  bytes.set(out);
+  const c = crc32(bytes, out.length);
+  bytes[out.length] = c & 0xFF; bytes[out.length + 1] = (c >>> 8) & 0xFF;
+  bytes[out.length + 2] = (c >>> 16) & 0xFF; bytes[out.length + 3] = (c >>> 24) & 0xFF;
+  return bytes;
+}
+
+function decode(bytes) {
+  if (bytes.length < 20) throw new Error('データが短すぎます');
+  if (bytes[0] !== 0x4D || bytes[1] !== 0x4B || bytes[2] !== 0x43 || bytes[3] !== 0x46) throw new Error('Nb.2 の設定ではありません');
+  const n = bytes.length - 4;
+  const crc = (bytes[n] | bytes[n + 1] << 8 | bytes[n + 2] << 16 | bytes[n + 3] << 24) >>> 0;
+  if (crc32(bytes, n) !== crc) throw new Error('データが壊れています（CRC）');
+  if (bytes[4] !== FORMAT_VERSION) throw new Error('設定の形式のバージョンが違います');
+  const np = bytes[5];
+  const unrule = v => (v === 0xFF ? -1 : v);
+  const cfg = {
+    startProfile: bytes[6], usbRule: unrule(bytes[7]),
+    bleRule: [unrule(bytes[8]), unrule(bytes[9]), unrule(bytes[10])], sleepMin: bytes[12], profiles: [],
+  };
+  let o = 16;
+  for (let pi = 0; pi < np; pi++) {
+    let end = o; while (end < o + NAME_BYTES && bytes[end]) end++;
+    const p = newProfile(fromUtf8(bytes.slice(o, end)));
+    o += NAME_BYTES;
+    for (let s = 0; s < N_SLOTS; s++) {
+      const b0 = bytes[o++], b1 = bytes[o++];
+      p.slots[s] = { tbMode: b0 & 3, jogMode: (b0 >> 2) & 3, rot: (b0 >> 4) & 3, speed: b1 };
+    }
+    const ne = bytes[o] | bytes[o + 1] << 8; o += 2;
+    const ents = [];
+    for (let i = 0; i < ne; i++, o += 8) ents.push(bytes.slice(o, o + 8));
+    if (o > n) throw new Error('データが途中で切れています');
+    [true, false].forEach(wild => {
+      ents.forEach(e => {
+        if ((e[1] === 255) !== wild) return;
+        const k = KINDS[e[2]]; if (!k || e[0] >= N_LAYERS || e[3] >= k.inputs.length) return;
+        const a = e[4] === A.NONE ? null : { t: e[4], a: e[5], b: e[6], c: e[7] };
+        if (wild) { for (let s = 0; s < N_SLOTS; s++) p.layers[e[0]][s][k.key][e[3]] = a ? Object.assign({}, a) : null; }
+        else if (e[1] < N_SLOTS) p.layers[e[0]][e[1]][k.key][e[3]] = a;
+      });
+    });
+    cfg.profiles.push(p);
+  }
+  if (cfg.startProfile >= np) cfg.startProfile = 0;
+  return cfg;
+}
+
+/* ---- file export (JSON, human-readable enough, version-tagged) ---- */
+/* files hold the same bytes as the keyboard (base64), plus the names so a person can tell files apart */
+const b64enc = b => (typeof btoa !== 'undefined' ? btoa(Array.from(b, x => String.fromCharCode(x)).join('')) : Buffer.from(b).toString('base64'));
+const b64dec = s => (typeof atob !== 'undefined' ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(s, 'base64')));
+function toFileJSON(cfg) {
+  return JSON.stringify({ format: 'nb2-settings', version: FORMAT_VERSION, profiles: cfg.profiles.map(p => p.name), data: b64enc(encode(cfg)) }, null, 1);
+}
+function fromFileJSON(text) {
+  const j = JSON.parse(text);
+  if ((j.format !== 'nb2-settings' && j.format !== 'modkb-settings') || !j.data) throw new Error('Nb.2 の設定ファイルではありません');
+  return decode(b64dec(j.data));
+}
+function profileToFileJSON(p) {
+  const one = { startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], sleepMin: 15, profiles: [p] };
+  return JSON.stringify({ format: 'nb2-profile', version: FORMAT_VERSION, name: p.name, data: b64enc(encode(one)) }, null, 1);
+}
+function profileFromFileJSON(text) {
+  const j = JSON.parse(text);
+  if ((j.format === 'nb2-settings' || j.format === 'modkb-settings') && j.data) return decode(b64dec(j.data)).profiles[0];
+  if ((j.format !== 'nb2-profile' && j.format !== 'modkb-profile') || !j.data) throw new Error('Nb.2 のプロファイルのファイルではありません');
+  return decode(b64dec(j.data)).profiles[0];
+}
+
+const api = {
+  FORMAT_VERSION, MAX_PROFILES, N_LAYERS, N_SLOTS, NAME_BYTES, MAX_BLOB, SLOTS, USED_SLOTS, USED_KINDS, KINDS, MODULE_TYPE_TO_KIND,
+  MOTION_MODES, A, KEYS, KEY_BY_USAGE, CODE_TO_USAGE, CODE_TO_MOD, MEDIA, MOUSE_BUTTONS, MOD, act, s8,
+  describe, newProfile, blankProfile, defaultConfig, demoConfig, encode, decode, crc32, toFileJSON, fromFileJSON,
+  profileToFileJSON, profileFromFileJSON, sameAct, nameBytes,
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.Nb2 = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+/* Nb.2 setup page.  Talks to the keyboard over Web Serial (Chrome / Edge).  MIT License */
+(function () {
+'use strict';
+const M = window.Nb2;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const LAYER_NAMES = ['基本', 'レイヤー1', 'レイヤー2', 'レイヤー3'];
+const VERSION = '1.2.0';
+
+/* ---------- small storage (per browser; may be unavailable) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('nb2.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('nb2.' + k, JSON.stringify(v)); } catch (e) { /* not kept */ } },
+};
+const toB64 = b => { let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return btoa(s); };
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+function toast(msg, ms) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.classList.remove('show'), ms || 2600);
+}
+
+function guessOs() {
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPad|iPhone/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ipad';
+  if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
+  return 'win';
+}
+const isIOS = () => /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const HAS_USB = 'serial' in navigator, HAS_BLE = 'bluetooth' in navigator;
+
+/* ---------- app state ---------- */
+const S = {
+  cfg: null,
+  synced: null,          // bytes that are on the keyboard (null = not connected / unknown)
+  prof: 0, layer: 0, slot: 0,
+  dev: null, info: null,
+  prefs: Object.assign({ layout: 'jis', os: guessOs(), ext: 'auto', welcomeHidden: false, autoSelect: true, slotKind: new Array(16).fill(0) }, store.get('prefs', {})),
+};
+function savePrefs() { store.set('prefs', S.prefs); }
+function saveWork() { try { store.set('work', toB64(M.encode(S.cfg))); } catch (e) { /* too big etc. */ } }
+(function loadWork() {
+  const w = store.get('work', null);
+  if (w) { try { S.cfg = M.decode(fromB64(w)); } catch (e) { S.cfg = null; } }
+  if (!S.cfg) S.cfg = M.defaultConfig();
+})();
+const prof = () => S.cfg.profiles[S.prof];
+const mac = () => S.prefs.os === 'mac' || S.prefs.os === 'ipad';
+const dopts = extra => Object.assign({ layout: S.prefs.layout, mac: mac(), profileNames: S.cfg.profiles.map(p => p.name) }, extra || {});
+
+/* friendly names for common shortcuts */
+/* shortcuts by name.  ⌘ on Mac / iPad, Ctrl on Windows / Android */
+const OS_NAMES = { win: 'Windows', mac: 'Mac', ipad: 'iPad', android: 'Android' };
+const K_ = M.act.key;
+function osPresets(os) {
+  if (os === 'mac') return [
+    ['コピー', K_(6, 8)], ['ペースト', K_(25, 8)], ['カット', K_(27, 8)],
+    ['取り消す', K_(29, 8)], ['やり直す', K_(29, 10)], ['保存', K_(22, 8)],
+    ['すべてを選択', K_(4, 8)], ['検索', K_(9, 8)], ['プリント', K_(19, 8)],
+    ['新規タブ', K_(23, 8)], ['タブを閉じる', K_(26, 8)], ['閉じたタブを開く', K_(23, 10)],
+    ['アプリの切り替え', K_(43, 8)], ['スクリーンショット（範囲）', K_(33, 10)], ['Spotlight', K_(44, 8)],
+    ['画面をロック', K_(20, 9)], ['英数', K_(145)], ['かな', K_(144)],
+  ];
+  if (os === 'ipad') return [
+    ['コピー', K_(6, 8)], ['ペースト', K_(25, 8)], ['カット', K_(27, 8)],
+    ['取り消す', K_(29, 8)], ['やり直す', K_(29, 10)], ['すべてを選択', K_(4, 8)],
+    ['検索', K_(9, 8)], ['ホーム画面', K_(11, 8)], ['アプリの切り替え', K_(43, 8)],
+    ['Spotlight（検索）', K_(44, 8)], ['Dock を表示', K_(7, 12)], ['スクリーンショット', K_(32, 10)],
+    ['英数', K_(145)], ['かな', K_(144)],
+  ];
+  if (os === 'android') return [
+    ['コピー', K_(6, 1)], ['貼り付け', K_(25, 1)], ['切り取り', K_(27, 1)],
+    ['元に戻す', K_(29, 1)], ['やり直し', K_(28, 1)], ['すべて選択', K_(4, 1)],
+    ['戻る', M.act.media(0x224)], ['ホーム画面', M.act.media(0x223)], ['アプリの切り替え', K_(43, 4)],
+    ['通知を表示', K_(17, 8)], ['検索', K_(9, 1)],
+  ];
+  return [
+    ['コピー', K_(6, 1)], ['貼り付け', K_(25, 1)], ['切り取り', K_(27, 1)],
+    ['元に戻す', K_(29, 1)], ['やり直し', K_(28, 1)], ['保存', K_(22, 1)],
+    ['すべて選択', K_(4, 1)], ['検索', K_(9, 1)], ['印刷', K_(19, 1)],
+    ['新しいタブ', K_(23, 1)], ['タブを閉じる', K_(26, 1)], ['閉じたタブを開く', K_(23, 3)],
+    ['ウィンドウの切り替え', K_(43, 4)], ['デスクトップを表示', K_(7, 8)], ['画面の一部を切り取り', K_(22, 10)],
+    ['エクスプローラー', K_(8, 8)], ['画面をロック', K_(15, 8)], ['名前の変更', K_(59)],
+  ];
+}
+/* CLIP STUDIO PAINT (its default shortcuts).  [ ] sit on different keys on Japanese and English keyboards */
+function cspPresets(os, layout) {
+  const C = (os === 'mac' || os === 'ipad') ? 8 : 1;
+  const lb = layout === 'us' ? 47 : 48, rb = layout === 'us' ? 48 : 50;
+  return [
+    ['ペン', K_(19)], ['筆', K_(5)], ['消しゴム', K_(8)], ['スポイト', K_(12)], ['塗りつぶし', K_(10)],
+    ['選択範囲', K_(16)], ['レイヤー移動', K_(14)], ['回転', K_(21)],
+    ['手のひら（押している間）', K_(44)], ['スポイト（押している間）', K_(0, 4)],
+    ['ブラシサイズを小さく', K_(lb)], ['ブラシサイズを大きく', K_(rb)],
+    ['描画色と透明色を切り替え', K_(6)], ['メインとサブの色を切り替え', K_(27)],
+    ['新規ラスターレイヤー', K_(17, C | 2)], ['選択を解除', K_(7, C)], ['拡大・縮小・回転', K_(23, C)],
+    ['元に戻す', K_(29, C)], ['やり直し', K_(28, C)], ['保存', K_(22, C)],
+  ];
+}
+const COMMON_KEYS = [['Enter', 40], ['Esc', 41], ['スペース', 44], ['Backspace', 42], ['Delete', 76], ['Tab', 43], ['↑', 82], ['↓', 81], ['←', 80], ['→', 79]];
+function friendly(a) {
+  if (!a) return '';
+  const p = osPresets(S.prefs.os).find(x => M.sameAct(x[1], a)) || (/clip|クリスタ/i.test((prof() || {}).name || '') && cspPresets(S.prefs.os, S.prefs.layout).find(x => M.sameAct(x[1], a)));
+  return p ? p[0] : '';
+}
+function label(a, layer) {
+  const base = M.describe(a, dopts({ layer: layer }));
+  const f = friendly(a);
+  return f ? base + '（' + f + '）' : base;
+}
+
+/* effective action on a layer (falls through to lower layers) */
+function effective(slot, kind, input, layer) {
+  for (let l = layer; l >= 0; l--) {
+    const a = prof().layers[l][slot][kind][input];
+    if (a && a.t !== M.A.NONE) return { a: a, from: l };
+  }
+  return { a: null, from: 0 };
+}
+
+/* ---------- which module sits in a hole ---------- */
+function detectedKind(slot) {
+  if (!S.info || !S.info.mods) return null;
+  const t = S.info.mods[slot];
+  return t ? M.KINDS[M.MODULE_TYPE_TO_KIND[t]].key : null;
+}
+function kindOf(slot) {
+  const k = M.KINDS[S.prefs.slotKind[slot] || 0].key;
+  return detectedKind(slot) || (M.USED_KINDS.includes(k) ? k : 'key');
+}
+function extSide() {
+  if (S.prefs.ext !== 'auto') return S.prefs.ext;
+  if (S.info) {
+    if (!S.info.ext) return 'none';
+    if (S.info.extSense & 1) return 'left';
+    if (S.info.extSense & 2) return 'right';
+  }
+  return 'right';
+}
+
+/* ---------- connection: Web Serial ---------- */
+/* lines in, lines out: the same commands over USB and Bluetooth */
+class LineDevice {
+  constructor() { this.buf = ''; this.collector = null; this.queue = Promise.resolve(); this.closed = false; this.dec = new TextDecoder(); }
+  feed(bytes) {
+    this.buf += this.dec.decode(bytes, { stream: true });
+    let i;
+    while ((i = this.buf.indexOf('\n')) >= 0) {
+      const line = this.buf.slice(0, i).replace(/\r$/, '');
+      this.buf = this.buf.slice(i + 1);
+      this.handle(line);
+    }
+  }
+  lost() { if (!this.closed) { this.closed = true; this.onDisconnect && this.onDisconnect(); } }
+  handle(line) {
+    if (this.collector && this.collector(line)) return;
+    if (line.startsWith('STATE ')) { try { this.onState && this.onState(JSON.parse(line.slice(6))); } catch (e) { /* */ } }
+    else if (line.startsWith('EV ')) { const p = line.split(' ').map(Number); this.onEvent && this.onEvent(p[1], p[2], p[3], p[4]); }
+    else if (line.startsWith('MV ')) { const p = line.split(' ').map(Number); this.onMotion && this.onMotion(p[1], p[2], p[3]); }
+  }
+  write(s) { return this.writeRaw(s + '\n'); }
+  /* one request at a time; accept(line) returns 'more', 'done' or false (= not an answer) */
+  request(cmd, accept, timeout, extraWrites) {
+    const run = () => new Promise((res, rej) => {
+      const t = setTimeout(() => { this.collector = null; rej(new Error('timeout')); }, timeout || this.timeout || 3000);
+      const lines = [];
+      this.collector = line => {
+        const r = accept(line);
+        if (!r) return false;
+        lines.push(line);
+        if (r === 'done') { clearTimeout(t); this.collector = null; res(lines); }
+        return true;
+      };
+      this.write(cmd).then(async () => { if (extraWrites) await extraWrites(); }).catch(e => { clearTimeout(t); this.collector = null; rej(e); });
+    });
+    const p = this.queue.then(run, run);
+    this.queue = p.catch(() => {});
+    return p;
+  }
+  async hello() { const l = await this.request('HELLO', x => (x.startsWith('NB2 ') || x.startsWith('MODKB ')) ? 'done' : false, 4000); return l[0]; }
+  async info() { const l = await this.request('INFO', x => x.startsWith('INFO ') ? 'done' : false); return JSON.parse(l[0].slice(5)); }
+  async getConfig() {
+    const l = await this.request('GET', x => x.startsWith('CFG ') || x.startsWith('D ') ? 'more' : x === 'END' ? 'done' : false, 20000);
+    const len = parseInt(l[0].slice(4), 10);
+    const b = fromB64(l.filter(x => x.startsWith('D ')).map(x => x.slice(2)).join(''));
+    if (b.length !== len) throw new Error('length');
+    return b;
+  }
+  async putConfig(bytes) {
+    const ready = await this.request('PUT ' + bytes.length, x => (x === 'READY' || x.startsWith('ERR')) ? 'done' : false);
+    if (ready[0] !== 'READY') throw new Error(ready[0]);
+    const b64 = toB64(bytes);
+    const chunks = [];
+    for (let i = 0; i < b64.length; i += 76) chunks.push(b64.slice(i, i + 76));
+    const r = await this.request('D ' + chunks[0], x => (x === 'OK' || x.startsWith('ERR')) ? 'done' : false, 60000, async () => {
+      for (let i = 1; i < chunks.length; i++) await this.write('D ' + chunks[i]);
+    });
+    if (r[0] !== 'OK') throw new Error(r[0]);
+  }
+  async cmd(c, timeout) { const l = await this.request(c, x => (x === 'OK' || x.startsWith('ERR')) ? 'done' : false, timeout); return l[0]; }
+}
+
+/* USB: Web Serial (Chrome / Edge on a computer, Chrome on Android) */
+class SerialDevice extends LineDevice {
+  constructor(port) { super(); this.port = port; this.via = 'usb'; }
+  async open() {
+    await this.port.open({ baudRate: 115200 });   /* never 1200: that restarts the XIAO into its bootloader */
+    try { await this.port.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch (e) { /* ignore */ }
+    this.writer = this.port.writable.getWriter();
+    this.enc = new TextEncoder();
+    this.readLoop();
+  }
+  async readLoop() {
+    try {
+      while (this.port.readable && !this.closed) {
+        this.reader = this.port.readable.getReader();
+        try {
+          for (;;) {
+            const r = await this.reader.read();
+            if (r.done) break;
+            this.feed(r.value);
+          }
+        } finally { try { this.reader.releaseLock(); } catch (e) { /* */ } }
+        if (this.closed) break;
+      }
+    } catch (e) { /* unplugged */ }
+    this.lost();
+  }
+  writeRaw(s) { return this.writer.write(this.enc.encode(s)); }
+  async close() {
+    this.closed = true;
+    try { await this.reader.cancel(); } catch (e) { /* */ }
+    try { this.writer.releaseLock(); } catch (e) { /* */ }
+    try { await this.port.close(); } catch (e) { /* */ }
+  }
+}
+
+/* Bluetooth: Web Bluetooth (Chrome / Edge, Chrome on Android, Bluefy on iPad).  Nordic UART layout. */
+const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+class BleDevice extends LineDevice {
+  constructor(dev) { super(); this.dev = dev; this.via = 'ble'; this.timeout = 8000; this.wq = Promise.resolve(); this.enc = new TextEncoder(); }
+  async open() {
+    this.dev.addEventListener('gattserverdisconnected', () => this.lost());
+    const server = await this.dev.gatt.connect();
+    const svc = await server.getPrimaryService(NUS);
+    this.rx = await svc.getCharacteristic(NUS_RX);
+    this.tx = await svc.getCharacteristic(NUS_TX);
+    this.tx.addEventListener('characteristicvaluechanged', e => {
+      const v = e.target.value;
+      this.feed(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    });
+    await this.tx.startNotifications();   /* the keyboard asks for pairing here the first time */
+  }
+  writeRaw(s) {
+    const b = this.enc.encode(s);
+    const job = async () => {
+      for (let i = 0; i < b.length; i += 20) {   /* 20 bytes always fits, whatever the radio settings */
+        const part = b.slice(i, i + 20);
+        if (this.rx.writeValueWithResponse) await this.rx.writeValueWithResponse(part);
+        else await this.rx.writeValue(part);
+      }
+    };
+    const p = this.wq.then(job, job);
+    this.wq = p.catch(() => {});
+    return p;
+  }
+  async close() {
+    this.closed = true;
+    try { if (this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* */ }
+  }
+}
+
+/* pretend keyboard, for trying the page without hardware */
+class DemoDevice {
+  constructor() {
+    this.demo = true;
+    this.via = 'demo';
+    this.bytes = M.encode(M.defaultConfig());
+    this.state = { fw: VERSION + '（お試し）', proto: 1, via: 'demo', profile: 0, layer: 0, usb: 1, bleSlot: 0, ble: 0, out: 'usb', outPref: 0,
+      ext: 1, extSense: 2, mods: new Array(16).fill(0), tbOk: [], batt: { mv: 3950, pct: 70, chg: 0 } };
+  }
+  async open() {}
+  async hello() { return 'NB2 1 demo'; }
+  async info() { return this.withNames(); }
+  withNames() { const c = M.decode(this.bytes); return Object.assign({}, this.state, { nprof: c.profiles.length, names: c.profiles.map(p => p.name) }); }
+  async getConfig() { return this.bytes; }
+  async putConfig(b) { M.decode(b); this.bytes = Uint8Array.from(b); if (this.state.profile >= M.decode(b).profiles.length) this.state.profile = 0; setTimeout(() => this.onState && this.onState(this.withNames()), 50); }
+  async cmd(c) {
+    if (c.startsWith('PROF ')) { this.state.profile = +c.slice(5); setTimeout(() => this.onState && this.onState(this.withNames()), 50); }
+    if (c.startsWith('BT ')) { this.state.bleSlot = +c.slice(3); setTimeout(() => this.onState && this.onState(this.withNames()), 50); }
+    if (c === 'FACTORY') { this.bytes = M.encode(M.defaultConfig()); }
+    return 'OK';
+  }
+  async close() {}
+}
+
+async function connectBle() {
+  if (!HAS_BLE) { $('noConnect').hidden = false; $('noConnect').scrollIntoView({ behavior: 'smooth' }); return; }
+  let dev;
+  try { dev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'Nb.2' }, { namePrefix: 'ModKB' }], optionalServices: [NUS] }); }
+  catch (e) {
+    if (e && e.name === 'NotFoundError') toast('キーボードが選ばれませんでした。キーボードの電源が入っているか、近くにあるかを確かめてください。', 6000);
+    else toast('Bluetooth が使えません（' + (e && e.message || e) + '）。機器の Bluetooth がオンか確かめてください。', 7000);
+    return;
+  }
+  const d = new BleDevice(dev);
+  toast('つないでいます…（はじめてのときは、ペアリングの確認が出ます）', 8000);
+  try { await d.open(); }
+  catch (e) {
+    await d.close();
+    toast('Bluetooth でつなげませんでした（' + (e && e.message || e) + '）。ペアリングの確認が出たら「ペアリング」を押してから、もう一度試してください。', 9000);
+    return;
+  }
+  try { await d.hello(); }
+  catch (e) {
+    await d.close();
+    toast('返事がありません。キーボードのファームウェアが 1.1.0 以上か確かめてください（Bluetooth で設定するには 1.1.0 以上が必要です）。', 8000);
+    return;
+  }
+  await attach(d);
+}
+
+async function connectSerial() {
+  if (!HAS_USB) { $('noConnect').hidden = false; $('noConnect').scrollIntoView({ behavior: 'smooth' }); return; }
+  let port;
+  try { port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x2886 }, { usbVendorId: 0x239A }] }); }
+  catch (e) {
+    if (e && e.name === 'NotFoundError') {   /* the list was closed, or nothing was in it */
+      toast('キーボードが選ばれませんでした。一覧に出ないときは、ケーブル（充電専用でないもの）とファームウェアを確かめてください。', 6000);
+    } else {
+      toast('この画面ではキーボードにつなげません。ダウンロードした nb2_setup.html を Chrome か Edge で開いてください。', 8000);
+    }
+    return;
+  }
+  const d = new SerialDevice(port);
+  try { await d.open(); }
+  catch (e) { toast('開けませんでした。別のアプリ（Arduino IDE など）がこのキーボードを使っていないか確かめてください。', 6000); return; }
+  try { await d.hello(); }
+  catch (e) {
+    await d.close();
+    toast('返事がありません。Nb.2 のファームウェアが入っているか確かめてください（説明書の「ファームウェアを入れる」）。', 7000);
+    return;
+  }
+  await attach(d);
+}
+
+async function attach(d) {
+  if (S.dev) await disconnect(true);
+  S.dev = d;
+  d.onDisconnect = () => { if (S.dev === d) { S.dev = null; S.info = null; S.synced = null; renderAll(); toast('キーボードとの接続が切れました'); } };
+  d.onState = st => { S.info = st; renderStatus(); renderBoard(); renderProfiles(); renderLayers(); };
+  d.onEvent = (slot, kind, input, v) => liveEvent(slot, kind, input, v);
+  d.onMotion = (slot, dx, dy) => liveMotion(slot, dx, dy);
+  try {
+    const bytes = await d.getConfig();
+    S.info = await d.info();
+    const local = M.encode(S.cfg);
+    const localChanged = store.get('workDirty', false) && !sameBytes(local, bytes);
+    if (localChanged && !d.demo &&
+        !confirm('この画面には、まだキーボードに書き込んでいない変更があります。\n\n［OK］画面の変更を残す（あとで「書き込む」）\n［キャンセル］キーボードの設定を読み込む')) {
+      S.cfg = M.decode(bytes);
+    } else if (!localChanged || d.demo) {
+      S.cfg = M.decode(bytes);
+    }
+    S.synced = bytes;
+    S.prof = Math.min(S.info.profile || 0, S.cfg.profiles.length - 1);
+    if (d.cmd && !d.demo) await d.cmd('LIVE 1');
+    toast(d.demo ? 'お試しモードです。書き込みはこの画面の中だけで行われます。' : (d.via === 'ble' ? 'Bluetooth でつながりました' : 'USB でつながりました'));
+  } catch (e) {
+    toast('キーボードから設定を読めませんでした（' + e.message + '）', 6000);
+  }
+  afterEdit(true);
+}
+
+async function disconnect(silent) {
+  const d = S.dev;
+  S.dev = null; S.info = null; S.synced = null;
+  if (d) { try { if (!d.demo) await d.cmd('LIVE 0', 800); } catch (e) { /* */ } await d.close(); }
+  if (!silent) renderAll();
+}
+
+const sameBytes = (a, b) => a && b && a.length === b.length && a.every((x, i) => x === b[i]);
+function isDirty() { return S.synced ? !sameBytes(M.encode(S.cfg), S.synced) : false; }
+
+async function writeToKeyboard() {
+  if (!S.dev) return;
+  let bytes;
+  try { bytes = M.encode(S.cfg); } catch (e) { toast('設定を作れませんでした: ' + e.message); return; }
+  if (bytes.length > M.MAX_BLOB) { toast('設定が大きすぎます（' + bytes.length + ' / ' + M.MAX_BLOB + ' バイト）。プロファイルを減らしてください。', 6000); return; }
+  $('btnWrite').disabled = true;
+  $('saveState').textContent = '書き込んでいます…';
+  try {
+    await S.dev.putConfig(bytes);
+    S.synced = bytes;
+    store.set('workDirty', false);
+    S.info = await S.dev.info();
+    toast('書き込みました。すぐに使えます。');
+  } catch (e) {
+    toast('書き込めませんでした（' + e.message + '）。ケーブルを確かめて、もう一度押してください。', 6000);
+  }
+  afterEdit(true);
+}
+
+/* ---------- live view ---------- */
+function flash(slot) {
+  const el = document.querySelector('.slot[data-slot="' + slot + '"]');
+  if (!el) return;
+  el.classList.add('flash');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('flash'), 350);
+}
+function liveEvent(slot, kind, input, v) {
+  if (!v || !M.USED_SLOTS.includes(slot)) return;
+  flash(slot);
+  const k = M.KINDS[kind];
+  const txt = '押した場所: ' + M.SLOTS[slot].name + ' / ' + k.name + (k.inputs.length > 1 ? '「' + k.inputs[input] + '」' : '');
+  if (S.prefs.autoSelect && !$('picker').classList.contains('open') && S.slot !== slot) {
+    S.slot = slot;
+    renderBoard();
+    renderEditor();
+  }
+  const el = $('liveLine');
+  if (el) el.textContent = txt;
+}
+function liveMotion(slot) {
+  flash(slot);
+  const el = $('liveLine');
+  if (el) el.textContent = '動かした場所: ' + M.SLOTS[slot].name;
+}
+
+/* ---------- rendering ---------- */
+function renderStatus() {
+  const d = S.dev;
+  $('dot').classList.toggle('on', !!d);
+  if (!d) {
+    $('stText').textContent = 'キーボードにつながっていません';
+    $('btnConnect').textContent = 'USB でつなぐ';
+    $('btnConnect').hidden = !HAS_USB;
+    $('btnBle').hidden = !HAS_BLE;
+    $('btnDisc').hidden = true;
+    $('btnDemo').hidden = false;
+    return;
+  }
+  $('btnConnect').hidden = true;
+  $('btnBle').hidden = true;
+  $('btnDisc').hidden = false;
+  $('btnDemo').hidden = true;
+  const i = S.info || {};
+  const parts = [];
+  parts.push(d.demo ? 'お試しモード' : (d.via === 'ble' ? 'Bluetooth でつながっています' : 'USB でつながっています'));
+  if (i.names && i.names[i.profile] != null) parts.push('使用中:「' + i.names[i.profile] + '」');
+  if (i.out) parts.push({ usb: 'USB で送信', ble: 'Bluetooth ' + ((i.bleSlot || 0) + 1) + ' で送信', none: '送り先なし' }[i.out]);
+  if (i.batt) parts.push('電池 ' + i.batt.pct + '%' + (i.batt.chg ? '（充電中）' : ''));
+  $('stText').innerHTML = parts.map((p, k) => k ? '<span class="pill">' + esc(p) + '</span>' : esc(p)).join(' ');
+}
+
+function renderProfiles() {
+  const box = $('profTabs');
+  box.innerHTML = '';
+  S.cfg.profiles.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (i === S.prof ? ' on' : '');
+    b.textContent = p.name || '（名前なし）';
+    if (S.info && S.info.profile === i && !isDirty()) {
+      const s = document.createElement('span'); s.className = 'live'; s.textContent = '使用中'; b.appendChild(s);
+    }
+    b.onclick = () => { S.prof = i; S.layer = 0; renderAll(); };
+    box.appendChild(b);
+  });
+  if (S.cfg.profiles.length < M.MAX_PROFILES) {
+    const add = document.createElement('button');
+    add.className = 'tab';
+    add.textContent = '＋ 新しく作る';
+    add.onclick = () => {
+      const name = prompt('新しいプロファイルの名前（例：イラスト用、ゲーム用）', 'プロファイル' + (S.cfg.profiles.length + 1));
+      if (name == null) return;
+      S.cfg.profiles.push(M.blankProfile(name.trim() || 'プロファイル'));
+      S.prof = S.cfg.profiles.length - 1; S.layer = 0;
+      afterEdit();
+    };
+    box.appendChild(add);
+  }
+  $('btnProfDelete').disabled = S.cfg.profiles.length <= 1;
+  $('btnProfCopy').disabled = S.cfg.profiles.length >= M.MAX_PROFILES;
+  $('btnProfImport').disabled = S.cfg.profiles.length >= M.MAX_PROFILES;
+  $('btnProfUse').disabled = !S.dev;
+}
+
+function renderLayers() {
+  const box = $('layerTabs');
+  box.innerHTML = '';
+  LAYER_NAMES.forEach((n, l) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (l === S.layer ? ' on' : '');
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', l === S.layer);
+    b.textContent = n;
+    if (S.info && S.info.layer === l && l > 0) { const s = document.createElement('span'); s.className = 'live'; s.textContent = '今'; b.appendChild(s); }
+    b.onclick = () => { S.layer = l; renderLayers(); renderBoard(); renderEditor(); };
+    box.appendChild(b);
+  });
+  $('layerHint').textContent = S.layer === 0
+    ? 'ふだんの動きです。「レイヤー」は、決めたキーを押している間だけ変わる「もう1つの面」です（キーが足りないときに便利）。'
+    : LAYER_NAMES[S.layer] + 'の画面です。空いているところは「基本」と同じ動きになります（薄い文字）。このレイヤーに切り替えるには、どれかのキーを「特別 → レイヤー" + S.layer + "」にしてください。';
+}
+
+function slotFace(slot) {
+  const kind = kindOf(slot);
+  const det = detectedKind(slot);
+  const k = M.KINDS.find(x => x.key === kind);
+  let html = '';
+  if (kind !== 'key' || det) html += '<span class="kind' + (det ? ' det' : '') + '">' + esc(k.name) + '</span>';
+  if (kind === 'key') {
+    const e = effective(slot, 'key', 0, S.layer);
+    const dim = !e.a || e.from !== S.layer;
+    html += '<span class="act' + (dim ? ' dim' : '') + '">' + esc(e.a ? (friendly(e.a) || M.describe(e.a, dopts())) : '（なし）') + '</span>';
+  } else {
+    const st = prof().slots[slot];
+    if ((kind === 'tb' && st.tbMode !== 2) || (kind === 'jog' && st.jogMode !== 2)) {
+      html += '<span class="act">' + esc(M.MOTION_MODES[kind === 'tb' ? st.tbMode : st.jogMode]) + '</span>';
+    } else {
+      const lines = k.inputs.slice(0, 2).map((n, i) => {
+        const e = effective(slot, kind, i, S.layer);
+        return esc(n) + ': ' + esc(e.a ? (friendly(e.a) || M.describe(e.a, dopts())) : '—');
+      });
+      html += '<span class="multi">' + lines.join('<br>') + (k.inputs.length > 2 ? '<br>…' : '') + '</span>';
+    }
+  }
+  return html;
+}
+
+function slotEl(slot, cls) {
+  const d = document.createElement('div');
+  d.className = 'slot' + (cls ? ' ' + cls : '') + (slot === S.slot ? ' sel' : '');
+  d.dataset.slot = slot;
+  d.tabIndex = 0;
+  d.setAttribute('role', 'button');
+  d.setAttribute('aria-label', M.SLOTS[slot].name);
+  d.innerHTML = slotFace(slot);
+  const pick = () => { S.slot = slot; renderBoard(); renderEditor(); if (window.innerWidth < 900) $('editor').scrollIntoView({ behavior: 'smooth' }); };
+  d.onclick = pick;
+  d.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+  return d;
+}
+
+function boardEl(which) {
+  const base = which === 'main' ? 0 : 8;
+  const b = document.createElement('div');
+  b.className = 'board ' + which;
+  const off = which === 'ext' && S.info && !S.info.ext && S.prefs.ext === 'auto';
+  if (off) b.classList.add('off');
+  b.innerHTML = '<div class="title">' + (which === 'main' ? 'メイン' : 'サブ' + (off ? '（見つかりません）' : '')) + '</div>';
+  const pcb = document.createElement('div');
+  pcb.className = 'pcb';
+  const grip = document.createElement('div');
+  grip.className = 'grip';
+  grip.innerHTML = which === 'main' ? '持ち手<br>（XIAO・電池・USB）' : '持ち手';
+  pcb.appendChild(grip);
+  const g = document.createElement('div');
+  g.className = 'grid';
+  const order = [5, 4, 3, 2, 1, 0];   /* rows from the grip: back left, back right, ... */
+  order.forEach(i => g.appendChild(slotEl(base + i)));
+  pcb.appendChild(g);
+  b.appendChild(pcb);
+  return b;
+}
+
+function renderBoard() {
+  const box = $('boards');
+  box.innerHTML = '';
+  const side = extSide();
+  const main = boardEl('main');
+  if (side === 'none') { box.appendChild(main); }
+  else if (side === 'left') { box.appendChild(boardEl('ext')); box.appendChild(main); }
+  else { box.appendChild(main); box.appendChild(boardEl('ext')); }
+  $('selExt').value = S.prefs.ext;
+}
+
+function renderEditor() {
+  const ed = $('editor');
+  const slot = S.slot;
+  if ((extSide() === 'none' && slot >= 8) || !M.USED_SLOTS.includes(slot)) { S.slot = 0; return renderEditor(); }
+  const kind = kindOf(slot);
+  const det = detectedKind(slot);
+  const k = M.KINDS.find(x => x.key === kind);
+  const st = prof().slots[slot];
+  let h = '<div class="ed-head"><h2 style="margin:0">' + esc(M.SLOTS[slot].name) + '</h2><span class="hint">' + esc(LAYER_NAMES[S.layer]) + '</span></div>';
+  if (det || M.USED_KINDS.length > 1) {
+  h += '<div class="hint" style="margin-top:6px">この穴に付けているもの' + (det ? '（キーボードが見つけたもの: <b style="color:var(--ok)">' + esc(M.KINDS.find(x => x.key === det).name) + '</b>）' : '') + '</div>';
+  h += '<div class="kinds" role="group" aria-label="付けているもの">' + M.KINDS.filter(x => M.USED_KINDS.includes(x.key) || x.key === det).map(x =>
+    '<button data-kind="' + x.id + '" class="' + (x.key === kind ? 'on' : '') + '"' + (det && det !== x.key ? ' title="キーボードは別のものを見つけています"' : '') + '>' + esc(x.name) +
+    (det === x.key ? '<span class="det">●</span>' : '') + '</button>').join('') + '</div>';
+  }
+  if (kind === 'tb' || kind === 'jog') {
+    const mode = kind === 'tb' ? st.tbMode : st.jogMode;
+    h += '<div class="motion"><label>動かしたときの動き</label><div class="radio" id="modeBtns">' +
+      M.MOTION_MODES.map((n, i) => '<button class="small' + (i === mode ? ' on' : '') + '" data-mode="' + i + '">' + esc(n) + '</button>').join('') + '</div>' +
+      '<label for="rngSpeed">速さ: <b id="spdVal">' + st.speed + '</b></label><input type="range" id="rngSpeed" min="1" max="10" step="1" value="' + st.speed + '">' +
+      '<label for="selRot">向きの補正（上下左右が違うとき）</label><select id="selRot">' +
+      ['そのまま', '右に90°', '180°', '左に90°'].map((n, i) => '<option value="' + i + '"' + (i === st.rot ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>' +
+      '<span class="hint">この設定は全部のレイヤーで同じです。</span></div>';
+  }
+  const dirMode = kind === 'tb' ? st.tbMode === 2 : kind === 'jog' ? st.jogMode === 2 : true;
+  h += '<div class="inputs" style="margin-top:14px">' + k.inputs.map((n, i) => {
+    const a = prof().layers[S.layer][slot][kind][i];
+    const e = effective(slot, kind, i, S.layer);
+    const txt = a && a.t !== M.A.NONE ? label(a) : (S.layer > 0 && e.a ? '基本と同じ: ' + label(e.a) : (S.layer > 0 ? '（基本と同じ）' : '（なし）'));
+    return '<div class="inp' + (dirMode ? '' : ' dim') + '"><span class="lab">' + esc(n) + '</span><button data-input="' + i + '" class="' + (a && a.t ? '' : 'empty') + '">' + esc(txt) + '</button></div>';
+  }).join('') + '</div>';
+  if (!dirMode) h += '<p class="hint">上下左右の割り当ては「上下左右に割り当て」を選んだときに使います。</p>';
+  if (kind !== 'key') h += '<div class="row" style="margin-top:12px"><button class="small" id="btnCopyAll">この' + esc(k.name) + 'の設定を全部の穴にコピー</button></div>';
+  h += '<div class="live-line" id="liveLine">' + (S.dev && !S.dev.demo ? 'キーボードのキーを押すと、その場所が選ばれます。' : '') + '</div>';
+  if (S.dev && !S.dev.demo) h += '<label class="hint"><input type="checkbox" id="chkAuto"' + (S.prefs.autoSelect ? ' checked' : '') + '> 押したキーを自動で選ぶ</label>';
+  ed.innerHTML = h;
+
+  ed.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => {
+    S.prefs.slotKind[slot] = +b.dataset.kind; savePrefs();
+    if (det && det !== M.KINDS[+b.dataset.kind].key) toast('表示だけ切り替えました。キーボードは ' + M.KINDS.find(x => x.key === det).name + ' を見つけています。');
+    renderBoardAndEditorFor(slot, M.KINDS[+b.dataset.kind].key);
+  });
+  ed.querySelectorAll('[data-input]').forEach(b => b.onclick = () => openPicker(slot, kind, +b.dataset.input));
+  ed.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+    if (kind === 'tb') st.tbMode = +b.dataset.mode; else st.jogMode = +b.dataset.mode;
+    afterEdit();
+  });
+  const rng = $('rngSpeed');
+  if (rng) {
+    rng.oninput = () => { $('spdVal').textContent = rng.value; };
+    rng.onchange = () => { st.speed = +rng.value; afterEdit(); };
+    $('selRot').onchange = e => { st.rot = +e.target.value; afterEdit(); };
+  }
+  const ca = $('btnCopyAll');
+  if (ca) ca.onclick = () => {
+    if (!confirm('「' + M.SLOTS[slot].name + '」の' + k.name + 'の割り当て（' + LAYER_NAMES[S.layer] + '）を、ほかの全部の穴にもコピーしますか？')) return;
+    for (const s of M.USED_SLOTS) {
+      if (s === slot) continue;
+      prof().layers[S.layer][s][kind] = clone(prof().layers[S.layer][slot][kind]);
+      if (kind === 'tb' || kind === 'jog') Object.assign(prof().slots[s], { tbMode: st.tbMode, jogMode: st.jogMode, speed: st.speed, rot: st.rot });
+    }
+    afterEdit();
+    toast('コピーしました');
+  };
+  const chk = $('chkAuto');
+  if (chk) chk.onchange = () => { S.prefs.autoSelect = chk.checked; savePrefs(); };
+}
+function renderBoardAndEditorFor() { renderBoard(); renderEditor(); }
+
+function renderRules() {
+  const box = $('rules');
+  const opts = sel => '<option value="-1">切り替えない</option>' + S.cfg.profiles.map((p, i) => '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
+  const items = [['USB でつないだとき', 'usb', S.cfg.usbRule], ['Bluetooth 1 でつないだとき', 'b0', S.cfg.bleRule[0]],
+    ['Bluetooth 2 でつないだとき', 'b1', S.cfg.bleRule[1]], ['Bluetooth 3 でつないだとき', 'b2', S.cfg.bleRule[2]]];
+  let h = items.map(it => '<div class="rule"><label for="r_' + it[1] + '">' + it[0] + '</label><select id="r_' + it[1] + '" data-rule="' + it[1] + '">' + opts(it[2]) + '</select></div>').join('');
+  h += '<div class="rule"><label for="r_sleep">さわらないときのスリープ（電池のときだけ）</label><select id="r_sleep">' +
+    [[0, 'しない'], [5, '5分'], [10, '10分'], [15, '15分'], [30, '30分'], [60, '60分']].map(x => '<option value="' + x[0] + '"' + (x[0] === S.cfg.sleepMin ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div>';
+  box.innerHTML = h;
+  box.querySelectorAll('[data-rule]').forEach(s => s.onchange = () => {
+    const v = +s.value, r = s.dataset.rule;
+    if (r === 'usb') S.cfg.usbRule = v; else S.cfg.bleRule[+r.slice(1)] = v;
+    afterEdit();
+  });
+  $('r_sleep').onchange = e => { S.cfg.sleepMin = +e.target.value; afterEdit(); };
+}
+
+function renderSaveBar() {
+  const dirty = isDirty();
+  const w = $('btnWrite');
+  w.disabled = !S.dev || !dirty;
+  const s = $('saveState');
+  s.className = '';
+  if (!S.dev) { s.className = 'hint'; s.textContent = 'キーボードにつないでいません（ファイルには保存できます）'; }
+  else if (dirty) { s.className = 'unsaved'; s.textContent = '● まだキーボードに書き込んでいない変更があります'; }
+  else { s.className = 'saved'; s.textContent = '✓ キーボードの設定と同じです'; }
+}
+
+function renderAll() {
+  $('welcome').hidden = S.prefs.welcomeHidden;
+  $('selLayout').value = S.prefs.layout;
+  $('selOs').value = S.prefs.os;
+  if (S.prof >= S.cfg.profiles.length) S.prof = 0;
+  renderStatus(); renderProfiles(); renderLayers(); renderBoard(); renderEditor(); renderRules(); renderSaveBar();
+}
+
+function afterEdit(noDirtyMark) {
+  saveWork();
+  if (!noDirtyMark) store.set('workDirty', true);
+  renderAll();
+}
+
+/* ---------- action picker ---------- */
+const PK = { target: null, action: null, tab: 'common', mods: 0 };
+const PK_TABS = [['common', 'よく使う'], ['press', 'キーを押して入力'], ['keys', 'キー一覧'], ['media', '音量・再生'], ['mouse', 'マウス'], ['special', '特別']];
+
+function openPicker(slot, kind, input) {
+  const cur = prof().layers[S.layer][slot][kind][input];
+  PK.target = { slot, kind, input, layer: S.layer };
+  PK.action = cur ? clone(cur) : null;
+  PK.mods = cur && cur.t === M.A.KEY ? cur.a : 0;
+  PK.tab = cur && cur.t === M.A.KEY ? (friendly(cur) ? 'common' : 'keys') : cur && cur.t === M.A.MEDIA ? 'media' :
+    cur && [M.A.MOUSE_BTN, M.A.MOUSE_MOVE, M.A.SCROLL].includes(cur.t) ? 'mouse' : cur && cur.t > M.A.SCROLL ? 'special' : 'common';
+  const k = M.KINDS.find(x => x.key === kind);
+  $('pkTitle').textContent = M.SLOTS[slot].name + (k.inputs.length > 1 ? '「' + k.inputs[input] + '」' : '') + ' の動き（' + LAYER_NAMES[S.layer] + '）';
+  $('pkClear').textContent = S.layer > 0 ? '基本と同じにする' : '空にする';
+  $('picker').classList.add('open');
+  renderPicker();
+  setTimeout(() => $('pkOk').focus(), 30);
+}
+function closePicker() { $('picker').classList.remove('open'); }
+function setPk(a) { PK.action = a; renderPkPreview(); renderPkBody(); }
+function renderPkPreview() {
+  const a = PK.action;
+  $('pkPreview').innerHTML = esc(a ? label(a) : (PK.target && PK.target.layer > 0 ? '（基本と同じ）' : '（なし）')) + ' <small>← 決定でこれになります</small>';
+}
+function renderPicker() {
+  $('pkTabs').innerHTML = PK_TABS.map(t => '<button class="tab' + (t[0] === PK.tab ? ' on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('');
+  $('pkTabs').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { PK.tab = b.dataset.t; renderPicker(); });
+  renderPkPreview();
+  renderPkBody();
+}
+function modsRow() {
+  const names = mac() ? [['control', 1], ['shift', 2], ['option', 4], ['⌘ command', 8]] : [['Ctrl', 1], ['Shift', 2], ['Alt', 4], ['Win', 8]];
+  return '<div class="group"><h3>いっしょに押すキー（組み合わせ）</h3><div class="mods">' + names.map(n =>
+    '<label><input type="checkbox" data-mod="' + n[1] + '"' + (PK.mods & n[1] ? ' checked' : '') + '>' + n[0] + '</label>').join('') + '</div></div>';
+}
+function bindMods(body) {
+  body.querySelectorAll('[data-mod]').forEach(c => c.onchange = () => {
+    const bit = +c.dataset.mod;
+    PK.mods = c.checked ? PK.mods | bit : PK.mods & ~bit;
+    if (PK.action && PK.action.t === M.A.KEY) PK.action.a = PK.mods;
+    else if (!PK.action || PK.action.t !== M.A.KEY) PK.action = M.act.key(0, PK.mods);
+    renderPkPreview();
+  });
+}
+function renderPkBody() {
+  const body = $('pkBody');
+  const a = PK.action;
+  const isA = x => a && M.sameAct(a, x);
+  let h = '';
+  const L = S.prefs.layout === 'jis' ? 2 : 1;
+  if (PK.tab === 'common') {
+    h += '<div class="group"><h3>ショートカット（' + OS_NAMES[S.prefs.os] + '）</h3><div class="presets">' +
+      osPresets(S.prefs.os).map((p, i) => '<button data-pre="o' + i + '" class="' + (isA(p[1]) ? 'primary' : '') + '">' + esc(p[0]) + '<small>' + esc(M.describe(p[1], dopts())) + '</small></button>').join('') + '</div></div>';
+    h += '<div class="group"><h3>CLIP STUDIO PAINT（はじめのショートカット）</h3><div class="presets">' +
+      cspPresets(S.prefs.os, S.prefs.layout).map((p, i) => '<button data-pre="c' + i + '" class="' + (isA(p[1]) ? 'primary' : '') + '">' + esc(p[0]) + '<small>' + esc(M.describe(p[1], dopts())) + '</small></button>').join('') + '</div>' +
+      '<p class="hint">CLIP STUDIO PAINT でショートカットを変えている場合は、その組み合わせを「キーを押して入力」で入れてください。</p></div>';
+    h += '<div class="group"><h3>よく使うキー</h3><div class="keys">' + COMMON_KEYS.map(k => '<button data-key="' + k[1] + '" class="' + (isA(M.act.key(k[1])) ? 'on' : '') + '">' + esc(k[0]) + '</button>').join('') + '</div></div>';
+    h += '<p class="hint">ほかの機器用のショートカットは、画面上の「使う機器」を切り替えると出ます。</p>';
+  } else if (PK.tab === 'press') {
+    h += '<div class="capture" id="capture" tabindex="0">ここをクリックしてから、割り当てたいキーを押してください<br><small>例：Ctrl を押したまま C を押すと「Ctrl + C」になります</small></div>' +
+      '<p class="hint">Windows キー、Alt + Tab、Ctrl + W など、パソコンやブラウザが先に使ってしまうキーは入力できません。そのときは「キー一覧」から選んでください。</p>';
+  } else if (PK.tab === 'keys') {
+    h += modsRow();
+    const groups = {};
+    M.KEYS.forEach(k => { (groups[k[3]] = groups[k[3]] || []).push(k); });
+    h += '<div class="group"><h3>組み合わせキーだけ（ほかのキーと一緒に押すために使う）</h3><div class="keys"><button data-key="0" class="' + (a && a.t === M.A.KEY && !a.b ? 'on' : '') + '">組み合わせキーだけ</button></div></div>';
+    Object.keys(groups).forEach(g => {
+      h += '<div class="group"><h3>' + esc(g) + '</h3><div class="keys">' + groups[g].map(k =>
+        '<button data-key="' + k[0] + '" class="' + (a && a.t === M.A.KEY && a.b === k[0] ? 'on' : '') + '">' + esc(k[L]) + '</button>').join('') + '</div></div>';
+    });
+  } else if (PK.tab === 'media') {
+    h += '<div class="keys">' + M.MEDIA.map(m => '<button data-media="' + m[0] + '" class="' + (isA(M.act.media(m[0])) ? 'on' : '') + '">' + esc(m[1]) + '</button>').join('') + '</div>';
+  } else if (PK.tab === 'mouse') {
+    h += '<div class="group"><h3>ボタン</h3><div class="keys">' + M.MOUSE_BUTTONS.map(m => '<button data-mb="' + m[0] + '" class="' + (isA(M.act.mbtn(m[0])) ? 'on' : '') + '">' + esc(m[1]) + '</button>').join('') + '</div></div>';
+    h += '<div class="group"><h3>スクロール</h3><div class="keys">' +
+      [['上へ', 1, 0], ['下へ', -1, 0], ['上へ（3行）', 3, 0], ['下へ（3行）', -3, 0], ['左へ', 0, -1], ['右へ', 0, 1]].map(s =>
+        '<button data-sc="' + s[1] + ',' + s[2] + '" class="' + (isA(M.act.scroll(s[1], s[2])) ? 'on' : '') + '">' + s[0] + '</button>').join('') + '</div></div>';
+    h += '<div class="group"><h3>カーソルを動かす（押している間、だんだん速く）</h3><div class="keys">' +
+      [['上へ', 0, -4], ['下へ', 0, 4], ['左へ', -4, 0], ['右へ', 4, 0]].map(s =>
+        '<button data-mv="' + s[1] + ',' + s[2] + '" class="' + (isA(M.act.move(s[1], s[2])) ? 'on' : '') + '">' + s[0] + '</button>').join('') + '</div></div>';
+  } else if (PK.tab === 'special') {
+    h += '<div class="group"><h3>レイヤー</h3><div class="keys">' + [1, 2, 3].map(l =>
+      '<button data-sp="lh' + l + '" class="' + (isA(M.act.layerHold(l)) ? 'on' : '') + '">押している間 ' + LAYER_NAMES[l] + '</button>').join('') +
+      [1, 2, 3].map(l => '<button data-sp="lt' + l + '" class="' + (isA(M.act.layerToggle(l)) ? 'on' : '') + '">押すたびに ' + LAYER_NAMES[l] + ' オン/オフ</button>').join('') + '</div>' +
+      '<p class="hint">「押している間」のキーは、そのレイヤーでは空けておいてください。</p></div>';
+    h += '<div class="group"><h3>プロファイルを切り替える</h3><div class="keys">' +
+      S.cfg.profiles.map((p, i) => '<button data-sp="p' + i + '" class="' + (isA(M.act.profile(i)) ? 'on' : '') + '">「' + esc(p.name) + '」</button>').join('') +
+      '<button data-sp="pn" class="' + (isA(M.act.profileNext()) ? 'on' : '') + '">次へ</button><button data-sp="pp" class="' + (isA(M.act.profilePrev()) ? 'on' : '') + '">前へ</button></div>' +
+      '<p class="hint">切り替えると、本体の LED がプロファイルの番号の回数だけ光ります。</p></div>';
+    h += '<div class="group"><h3>つなぎ先</h3><div class="keys">' + [0, 1, 2].map(i => '<button data-sp="b' + i + '" class="' + (isA(M.act.bt(i)) ? 'on' : '') + '">Bluetooth ' + (i + 1) + '</button>').join('') +
+      '<button data-sp="ou" class="' + (isA(M.act.outUsb()) ? 'on' : '') + '">USB を優先</button><button data-sp="ob" class="' + (isA(M.act.outBle()) ? 'on' : '') + '">Bluetooth を優先</button>' +
+      '<button data-sp="ot" class="' + (isA(M.act.outToggle()) ? 'on' : '') + '">USB / Bluetooth 切り替え</button><button data-sp="bc" class="' + (isA(M.act.btClear()) ? 'on' : '') + '">ペアリングを全部消す</button></div></div>';
+    h += '<div class="group"><h3>そのほか</h3><div class="keys"><button data-sp="x" class="' + (isA(M.act.block()) ? 'on' : '') + '">何もしない（下のレイヤーも使わない）</button></div></div>';
+  }
+  body.innerHTML = h;
+  body.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => {
+    const id = b.dataset.pre, list = id[0] === 'o' ? osPresets(S.prefs.os) : cspPresets(S.prefs.os, S.prefs.layout);
+    const p = list[+id.slice(1)][1];
+    PK.mods = p.t === M.A.KEY ? p.a : 0;
+    setPk(clone(p));
+  });
+  body.querySelectorAll('[data-key]').forEach(b => b.onclick = () => setPk(M.act.key(+b.dataset.key, PK.tab === 'keys' ? PK.mods : 0)));
+  body.querySelectorAll('[data-media]').forEach(b => b.onclick = () => setPk(M.act.media(+b.dataset.media)));
+  body.querySelectorAll('[data-mb]').forEach(b => b.onclick = () => setPk(M.act.mbtn(+b.dataset.mb)));
+  body.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { const v = b.dataset.sc.split(',').map(Number); setPk(M.act.scroll(v[0], v[1])); });
+  body.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const v = b.dataset.mv.split(',').map(Number); setPk(M.act.move(v[0], v[1])); });
+  body.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
+    const c = b.dataset.sp;
+    const map = { pn: M.act.profileNext(), pp: M.act.profilePrev(), ou: M.act.outUsb(), ob: M.act.outBle(), ot: M.act.outToggle(), bc: M.act.btClear(), x: M.act.block() };
+    let a2 = map[c];
+    if (!a2 && c[0] === 'l') a2 = c[1] === 'h' ? M.act.layerHold(+c[2]) : M.act.layerToggle(+c[2]);
+    if (!a2 && c[0] === 'p') a2 = M.act.profile(+c.slice(1));
+    if (!a2 && c[0] === 'b') a2 = M.act.bt(+c.slice(1));
+    setPk(a2);
+  });
+  if (PK.tab === 'keys') bindMods(body);
+  const cap = $('capture');
+  if (cap) {
+    cap.onkeydown = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const usage = M.CODE_TO_USAGE[e.code] || 0;
+      let mods = (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+      if (M.CODE_TO_MOD[e.code] && !usage) mods |= (M.CODE_TO_MOD[e.code] & 0x0F) | (M.CODE_TO_MOD[e.code] >> 4);
+      if (!usage && !M.CODE_TO_MOD[e.code]) { cap.innerHTML = 'このキーは使えません（' + esc(e.code || e.key) + '）。キー一覧から選んでください。'; return; }
+      PK.mods = mods;
+      PK.action = M.act.key(usage, mods);
+      renderPkPreview();
+      cap.innerHTML = '<b>' + esc(label(PK.action)) + '</b><br><small>ほかのキーを押すと入れ替わります。よければ「決定」</small>';
+    };
+    setTimeout(() => cap.focus(), 30);
+  }
+}
+function pickerOk() {
+  const t = PK.target;
+  let a = PK.action;
+  if (a && a.t === M.A.KEY && !a.a && !a.b) a = null;
+  prof().layers[t.layer][t.slot][t.kind][t.input] = a ? clone(a) : null;
+  closePicker();
+  afterEdit();
+}
+
+/* ---------- profiles ---------- */
+function fixProfileRefs(removed) {
+  const fix = v => (v === removed ? -1 : v > removed ? v - 1 : v);
+  S.cfg.usbRule = fix(S.cfg.usbRule);
+  S.cfg.bleRule = S.cfg.bleRule.map(fix);
+  S.cfg.profiles.forEach(p => p.layers.forEach(L => L.forEach(slot => M.KINDS.forEach(k => {
+    slot[k.key] = slot[k.key].map(a => {
+      if (!a || a.t !== M.A.PROFILE || a.a !== 0) return a;
+      if (a.b === removed) return null;
+      if (a.b > removed) return Object.assign({}, a, { b: a.b - 1 });
+      return a;
+    });
+  }))));
+}
+function download(name, text) {
+  const blob = new Blob([text], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const today = () => { const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); };
+const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '_').slice(0, 40);
+
+/* ---------- wiring ---------- */
+function bind() {
+  $('ver').textContent = 'v' + VERSION;
+  showSupportBanner();
+  $('btnConnect').onclick = connectSerial;
+  $('btnBle').onclick = connectBle;
+  $('btnDisc').onclick = () => disconnect();
+  $('selOs').innerHTML = Object.keys(OS_NAMES).map(k => '<option value="' + k + '">' + OS_NAMES[k] + '</option>').join('');
+  $('btnDemo').onclick = async () => { const d = new DemoDevice(); await attach(d); };
+  $('btnHideWelcome').onclick = () => { S.prefs.welcomeHidden = true; savePrefs(); renderAll(); };
+  $('selLayout').onchange = e => { S.prefs.layout = e.target.value; savePrefs(); renderAll(); };
+  $('selOs').onchange = e => { S.prefs.os = e.target.value; savePrefs(); renderAll(); };
+  $('selExt').innerHTML = '<option value="auto">自動（キーボードに聞く）</option><option value="right">右</option><option value="left">左</option><option value="none">なし</option>';
+  $('selExt').onchange = e => { S.prefs.ext = e.target.value; savePrefs(); renderBoard(); renderEditor(); };
+  $('btnWrite').onclick = writeToKeyboard;
+  $('btnSaveFile').onclick = () => download('nb2-設定-' + today() + '.json', M.toFileJSON(S.cfg));
+  $('btnOpen').onclick = () => $('fileIn').click();
+  $('fileIn').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const cfg = M.fromFileJSON(await f.text());
+      if (!confirm('「' + f.name + '」を開きます。今の画面の設定は置き換わります。よろしいですか？')) return;
+      S.cfg = cfg; S.prof = 0; S.layer = 0;
+      afterEdit();
+      toast(S.dev ? '開きました。「キーボードに書き込む」で反映されます。' : '開きました');
+    } catch (err) { toast('開けませんでした: ' + err.message, 5000); }
+  };
+  $('btnProfRename').onclick = () => {
+    const n = prompt('プロファイルの名前', prof().name);
+    if (n == null) return;
+    const name = n.trim() || prof().name;
+    if (M.nameBytes(name).length < new TextEncoder().encode(name).length) toast('名前が長いので、後ろを切ります（全角7文字くらいまで）');
+    prof().name = name;
+    afterEdit();
+  };
+  $('btnProfCopy').onclick = () => {
+    const p = clone(prof());
+    p.name = (p.name + 'のコピー');
+    S.cfg.profiles.splice(S.prof + 1, 0, p);
+    fixInsert(S.prof + 1);
+    S.prof += 1;
+    afterEdit();
+  };
+  $('btnProfDelete').onclick = () => {
+    if (S.cfg.profiles.length <= 1) return;
+    if (!confirm('プロファイル「' + prof().name + '」を削除しますか？')) return;
+    const r = S.prof;
+    S.cfg.profiles.splice(r, 1);
+    fixProfileRefs(r);
+    if (S.cfg.startProfile >= S.cfg.profiles.length) S.cfg.startProfile = 0;
+    S.prof = Math.max(0, r - 1);
+    afterEdit();
+  };
+  $('btnProfUse').onclick = async () => {
+    if (!S.dev) return;
+    if (isDirty()) { toast('先に「キーボードに書き込む」を押してください'); return; }
+    await S.dev.cmd('PROF ' + S.prof);
+    S.info = await S.dev.info();
+    renderAll();
+  };
+  $('btnProfSwap').onclick = () => {
+    let n = 0;
+    prof().layers.forEach(L => L.forEach(slot => Object.keys(slot).forEach(k => (slot[k] || []).forEach(x => {
+      if (x && x.t === M.A.KEY && (x.a & 0x99)) {   /* left and right Ctrl (0x01 / 0x10) <-> left and right ⌘ (0x08 / 0x80) */
+        const m = x.a;
+        x.a = (m & ~0x99) | ((m & 0x01) << 3) | ((m & 0x08) >> 3) | ((m & 0x10) << 3) | ((m & 0x80) >> 3);
+        n++;
+      }
+    }))));
+    if (!n) { toast('Ctrl や ⌘ を使うキーはありませんでした'); return; }
+    toast(n + ' か所の Ctrl と ⌘ を入れかえました。「キーボードに書き込む」で反映されます。', 5000);
+    afterEdit();
+  };
+  $('btnProfExport').onclick = () => download('nb2-' + safeName(prof().name) + '.json', M.profileToFileJSON(prof()));
+  $('btnProfImport').onclick = () => $('fileProf').click();
+  $('fileProf').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      let p;
+      try { p = M.profileFromFileJSON(await f.text()); }
+      catch (e1) { const c = M.fromFileJSON(await f.text()); p = c.profiles[0]; }
+      if (S.cfg.profiles.length >= M.MAX_PROFILES) { toast('プロファイルは ' + M.MAX_PROFILES + ' 個までです'); return; }
+      S.cfg.profiles.push(p);
+      S.prof = S.cfg.profiles.length - 1;
+      afterEdit();
+      toast('「' + p.name + '」を追加しました');
+    } catch (err) { toast('読めませんでした: ' + err.message, 5000); }
+  };
+  document.querySelectorAll('[data-bt]').forEach(b => b.onclick = async () => {
+    if (!S.dev) { toast('先にキーボードにつないでください'); return; }
+    const n = +b.dataset.bt + 1;
+    if (S.dev.via === 'ble' && !confirm('Bluetooth でつないでいるときに番号を変えると、この画面との接続も切れます（今の機器とのつながりも切れます）。続けますか？')) return;
+    try { await S.dev.cmd('BT ' + b.dataset.bt, 3000); } catch (e) { /* the link may close */ }
+    toast('Bluetooth ' + n + ' にしました。新しい機器なら、その機器の Bluetooth 設定で「Nb.2-' + n + '」を選んでください。', 7000);
+  });
+  $('btnFactory').onclick = async () => {
+    if (!S.dev) { toast('先にキーボードにつないでください'); return; }
+    if (!confirm('キーボードの設定を、はじめの状態に戻しますか？（今の設定をファイルに保存しておくと安心です）')) return;
+    await S.dev.cmd('FACTORY');
+    S.synced = await S.dev.getConfig();
+    S.cfg = M.decode(S.synced);
+    S.prof = 0;
+    afterEdit(true);
+    toast('はじめの設定に戻しました');
+  };
+  $('btnBoot').onclick = async () => {
+    if (!S.dev || S.dev.demo) { toast('先にキーボードにつないでください'); return; }
+    if (S.dev.via === 'ble') { toast('ファームウェアの更新は、パソコンと USB でつないで行います。', 6000); return; }
+    if (!confirm('ファームウェア更新モードにします。キーボードはいったん使えなくなり、パソコンに「XIAO-SENSE」などのドライブが出ます。続けますか？')) return;
+    try { await S.dev.cmd('BOOT', 1500); } catch (e) { /* it restarts */ }
+    await disconnect();
+    toast('ドライブが出たら、新しい .uf2 ファイルをドラッグしてください', 7000);
+  };
+  $('btnReload').onclick = async () => {
+    if (!S.dev) { toast('先にキーボードにつないでください'); return; }
+    if (isDirty() && !confirm('書き込んでいない変更は消えます。読み直しますか？')) return;
+    S.synced = await S.dev.getConfig();
+    S.cfg = M.decode(S.synced);
+    S.info = await S.dev.info();
+    afterEdit(true);
+  };
+  $('btnTryClear').onclick = () => { $('tryBox').value = ''; $('tryBox').focus(); };
+  $('pkOk').onclick = pickerOk;
+  $('pkCancel').onclick = closePicker;
+  $('pkClose').onclick = closePicker;
+  $('pkClear').onclick = () => { PK.action = null; pickerOk(); };
+  $('picker').onclick = e => { if (e.target === $('picker')) closePicker(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('picker').classList.contains('open')) closePicker(); });
+  window.addEventListener('beforeunload', e => { if (S.dev && isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+  if ('serial' in navigator) navigator.serial.addEventListener('disconnect', () => { /* handled by the read loop */ });
+}
+function showSupportBanner() {
+  const b = $('noConnect');
+  if (HAS_USB || HAS_BLE) { b.hidden = true; return; }
+  b.hidden = false;
+  if (isIOS()) {
+    b.className = 'banner info';
+    b.innerHTML = '<b>iPad では、無料アプリ「Bluefy」でこのページを開くと設定できます。</b> App Store で「Bluefy」を入れ、このページのアドレスを Bluefy で開いて「Bluetooth でつなぐ」を押してください（Safari や Chrome ではつなげません）。' +
+      '<br>つながなくても、設定を作ってファイルに保存することはできます。';
+  } else if (/Android/i.test(navigator.userAgent)) {
+    b.innerHTML = '<b>このブラウザではキーボードにつなげません。</b> Android では <b>Google Chrome</b>（最新版）でこのページを開いてください。';
+  } else {
+    b.innerHTML = '<b>このブラウザではキーボードにつなげません。</b> パソコンの <b>Google Chrome</b> か <b>Microsoft Edge</b> でこのページを開いてください（Safari・Firefox は使えません）。つながなくても、設定を作ってファイルに保存することはできます。';
+  }
+}
+function fixInsert(at) {
+  const fix = v => (v >= at ? v + 1 : v);
+  S.cfg.usbRule = S.cfg.usbRule < 0 ? -1 : fix(S.cfg.usbRule);
+  S.cfg.bleRule = S.cfg.bleRule.map(v => (v < 0 ? -1 : fix(v)));
+  S.cfg.profiles.forEach(p => p.layers.forEach(L => L.forEach(slot => M.KINDS.forEach(k => {
+    slot[k.key] = slot[k.key].map(a => (a && a.t === M.A.PROFILE && a.a === 0 && a.b >= at ? Object.assign({}, a, { b: a.b + 1 }) : a));
+  }))));
+}
+
+bind();
+renderAll();
+window.__nb2 = { S, M, attach, DemoDevice };   /* for testing */
+})();
+
+</script>
+</body>
+</html>

@@ -135,6 +135,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 .kbd{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:12.5px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
+.slot .hold{display:block;font-size:11px;line-height:1.25;margin-top:4px;color:#2f6fdb;font-weight:600}.slot .hold.dim{opacity:.55}
 </style>
 </head>
 <body>
@@ -144,10 +145,9 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
     <div class="status" id="status" aria-live="polite"><span class="dot" id="dot"></span><span id="stText">キーボードにつながっていません</span></div>
     <div class="spacer"></div>
     <button class="primary" id="btnConnect">USB でつなぐ</button>
-    <button class="primary" id="btnBle">Bluetooth でつなぐ</button>
     <button id="btnDisc" hidden>切断</button>
     <button id="btnDemo" title="キーボードがなくても画面を試せます">つながずに試す</button>
-    <a href="manual.html" target="_blank" rel="noopener" id="lnkManual"><button>説明書</button></a>
+    <a href="Nb2_guide.pdf" target="_blank" rel="noopener" id="lnkManual"><button>説明書</button></a>
   </div>
 </header>
 
@@ -157,7 +157,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   <section class="card" id="welcome">
     <div class="row"><h2 style="margin:0">はじめに</h2><div class="spacer"></div><button class="small" id="btnHideWelcome">閉じる</button></div>
     <div class="steps">
-      <div class="step"><span class="n">1</span><div><b>キーボードにつなぐ</b><br><span class="hint">USB ケーブルでつないで「USB でつなぐ」、またはケーブルなしで「Bluetooth でつなぐ」を押し、出てきた一覧から Nb.2 を選びます。</span></div></div>
+      <div class="step"><span class="n">1</span><div><b>キーボードにつなぐ</b><br><span class="hint">USB ケーブルでつなぎ、「USB でつなぐ」を押して、出てきた一覧から選びます。設定を変えるときだけケーブルを使い、ふだんは無線で使えます。</span></div></div>
       <div class="step"><span class="n">2</span><div><b>変えたいキーを選ぶ</b><br><span class="hint">下の図のキーを押して、右側で「何をするか」を選びます。キーボードのキーを実際に押すと、図のその場所が光ります。</span></div></div>
       <div class="step"><span class="n">3</span><div><b>書き込む</b><br><span class="hint">いちばん下の「キーボードに書き込む」を押すと、すぐに使えます。設定はキーボードの中に残ります。</span></div></div>
     </div>
@@ -210,20 +210,14 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
   <section class="card">
     <h2>つないだ相手で自動で切り替える</h2>
-    <p class="hint" style="margin-top:-4px">たとえば「会社のパソコン（USB）ではいつもの、iPad（Bluetooth 2）では動画用」のように決めておけます。</p>
+    <p class="hint" style="margin-top:-4px">たとえば「会社のパソコン（USB）では「基本」、iPad（Bluetooth）では動画用」のように決めておけます。</p>
     <div class="rules" id="rules"></div>
   </section>
 
   <section class="card">
     <details>
-      <summary>キーボードの操作（Bluetooth・初期化・ファームウェア更新）</summary>
-      <div style="margin-top:12px" class="row">
-        <span class="hint">Bluetooth の接続先：</span>
-        <button class="small" data-bt="0">Bluetooth 1</button>
-        <button class="small" data-bt="1">Bluetooth 2</button>
-        <button class="small" data-bt="2">Bluetooth 3</button>
-      </div>
-      <p class="hint">新しい機器とつなぐときは、空いている番号を選んでから、その機器の Bluetooth 設定で「Nb.2-番号」を選びます。</p>
+      <summary>キーボードの操作（初期化・ファームウェア更新）</summary>
+      <p class="hint" style="margin-top:12px">ふだん無線で使うときは、機器の Bluetooth 設定で「Nb.2」を選びます。</p>
       <div class="row">
         <button class="small" id="btnFactory">初期設定に戻す</button>
         <button class="small" id="btnBoot">ファームウェア更新モードにする</button>
@@ -395,6 +389,7 @@ const MEDIA = [
   [0x6F, '画面を明るく'], [0x70, '画面を暗く'], [0x192, '電卓'], [0x18A, 'メール'],
   [0x221, '検索'], [0x223, 'ブラウザのホーム'], [0x224, 'ブラウザの戻る'], [0x225, 'ブラウザの進む'],
   [0x227, 'ページの再読み込み'],
+  [0xB8, '画面キーボード（iPad）'],   /* Eject: iPhone and iPad show / hide the on-screen keyboard */
 ];
 const MOUSE_BUTTONS = [[1, '左クリック'], [2, '右クリック'], [4, 'ホイールクリック'], [8, '戻る（サイドボタン）'], [16, '進む（サイドボタン）']];
 
@@ -478,6 +473,7 @@ function emptyLayer() {
   for (let s = 0; s < N_SLOTS; s++) {
     const o = {};
     KINDS.forEach(k => { o[k.key] = k.inputs.map(() => null); });
+    o.keyHold = [null];   /* what the key does when held; null = no separate action */
     L.push(o);
   }
   return L;
@@ -510,10 +506,12 @@ function blankProfile(name) {
 }
 function defaultConfig() {
   const K = act.key, C = MOD.CTRL;
-  const p1 = newProfile('いつもの');
+  const p1 = newProfile('基本');
   const L0 = p1.layers[0], L1 = p1.layers[1];
-  /* main: paste, copy, redo, undo, save, layer 1 while held (back left) */
-  [K(25, C), K(6, C), K(28, C), K(29, C), K(22, C), act.layerHold(1)].forEach((a, s) => { L0[s].key[0] = a; });
+  /* main: paste, copy, redo, undo, save, back left: select all / held = layer 1 */
+  [K(25, C), K(6, C), K(28, C), K(29, C), K(22, C), K(4, C)].forEach((a, s) => { L0[s].key[0] = a; });
+  L0[5].keyHold[0] = act.layerHold(1);
+  L0[4].keyHold[0] = act.media(0xB8);      /* back right held: on-screen keyboard of an iPad, in every profile but the media one */
   /* extension: enter, backspace, delete, tab, esc, shift */
   [K(40), K(42), K(76), K(43), K(41), K(0, MOD.SHIFT)].forEach((a, i) => { L0[8 + i].key[0] = a; });
   fillModuleDefaults(L0);
@@ -525,17 +523,19 @@ function defaultConfig() {
 
   const p2 = newProfile('動画・音楽');
   const M0 = p2.layers[0], M1 = p2.layers[1];
-  [act.media(0xCD), act.media(0xE2), act.media(0xB5), act.media(0xB6), act.media(0xE9), act.layerHold(1)].forEach((a, s) => { M0[s].key[0] = a; });
+  [act.media(0xCD), act.media(0xE2), act.media(0xB5), act.media(0xB6), act.media(0xE9), act.media(0xEA)].forEach((a, s) => { M0[s].key[0] = a; });
+  M0[5].keyHold[0] = act.layerHold(1);
   [K(44), K(9), K(79), K(80), K(82), K(81)].forEach((a, i) => { M0[8 + i].key[0] = a; });
   fillModuleDefaults(M0);
-  M1[3].key[0] = act.media(0xEA);
   M1[4].key[0] = act.profileNext();
 
   /* CLIP STUDIO PAINT (Windows shortcuts, Japanese keyboard for [ ]) */
   const p3 = newProfile('CLIP STUDIO');
   const P0 = p3.layers[0], P1 = p3.layers[1];
-  /* undo, hand while held, eyedropper while held, eraser, pen, layer 1 while held */
-  [K(29, C), K(44), K(0, MOD.ALT), K(8), K(19), act.layerHold(1)].forEach((a, s) => { P0[s].key[0] = a; });
+  /* undo, hand while held, eyedropper while held, eraser, pen, back left: redo / held = layer 1 */
+  [K(29, C), K(44), K(0, MOD.ALT), K(8), K(19), K(28, C)].forEach((a, s) => { P0[s].key[0] = a; });
+  P0[5].keyHold[0] = act.layerHold(1);
+  P0[4].keyHold[0] = act.media(0xB8);
   /* extension: brush larger ], brush smaller [, fill, selection, new raster layer, save */
   [K(50), K(48), K(10), K(16), K(17, C | MOD.SHIFT), K(22, C)].forEach((a, i) => { P0[8 + i].key[0] = a; });
   fillModuleDefaults(P0);
@@ -543,9 +543,25 @@ function defaultConfig() {
   /* layer 1: redo, rotate view, deselect, transparent colour, next profile */
   [K(28, C), K(21), K(7, C), K(6), act.profileNext()].forEach((a, s) => { P1[s].key[0] = a; });
 
+  /* CLIP STUDIO PAINT, Simple Mode (tablets, phones). Its shortcuts are fixed; taken from the list in the app.
+     Where there is a number pad key it is used: the same on every device, no Ctrl / Command. */
+  const p4 = newProfile('CLIP シンプル');
+  const S0 = p4.layers[0], S1 = p4.layers[1];
+  /* undo, redo, brush larger, brush smaller, drawing colour <-> transparent, back left: whole canvas / held = layer 1 */
+  [K(93), K(94), K(50), K(48), K(6), K(98)].forEach((a, s) => { S0[s].key[0] = a; });
+  S0[5].keyHold[0] = act.layerHold(1);
+  S0[4].keyHold[0] = act.media(0xB8);
+  /* sub: next tool, previous tool, turn right, turn left, new raster layer, mirror */
+  [K(99), K(91), K(97), K(96), K(17, C | MOD.SHIFT), K(84)].forEach((a, i) => { S0[8 + i].key[0] = a; });
+  fillModuleDefaults(S0);
+  /* layer 1: zoom in, zoom out, main <-> sub colour, move / transform, next profile */
+  [K(87), K(86), K(27), K(95), act.profileNext()].forEach((a, s) => { S1[s].key[0] = a; });
+  /* sub: paste, copy, opacity up, opacity down, deselect, save */
+  [K(61), K(60), K(50, C), K(48, C), K(7, C), K(92)].forEach((a, i) => { S1[8 + i].key[0] = a; });
+
   return {
-    startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], sleepMin: 15,
-    profiles: [p1, p2, p3],
+    startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], host: [0, 0, 0, 0], holdMs: 300, sleepMin: 15,
+    profiles: [p1, p3, p4, p2],
   };
 }
 
@@ -562,9 +578,9 @@ function demoConfig() {
   const p1 = mk('デモ（数字）', [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 4, 5].map(u => K(u)));
   const p2 = mk('デモ（文字）', [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(u => K(u)));
   /* holding keys 1 + 2 resets the demo; clear layer 1's "next profile" on key 1 so that it does not switch on the way */
-  const [, media, clip] = defaultConfig().profiles;
+  const [, clip, , media] = defaultConfig().profiles;
   [media, clip].forEach(p => { p.layers[1][4].key[0] = blankProfile('').layers[1][4].key[0]; });
-  return { startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], sleepMin: 0, profiles: [p1, clip, p2, media] };
+  return { startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], host: [0, 0, 0, 0], holdMs: 300, sleepMin: 0, profiles: [p1, clip, p2, media] };
 }
 
 /* ---- binary format ---- */
@@ -605,7 +621,9 @@ function encode(cfg) {
   out.push(0x4D, 0x4B, 0x43, 0x46);  /* "MKCF" */
   u8(FORMAT_VERSION); u8(cfg.profiles.length); u8(cfg.startProfile || 0); u8(rule(cfg.usbRule));
   for (let i = 0; i < 3; i++) u8(rule(cfg.bleRule[i]));
-  u8(0); u8(cfg.sleepMin == null ? 15 : cfg.sleepMin); u8(0); u8(0); u8(0);
+  u8(0); u8(cfg.sleepMin == null ? 15 : cfg.sleepMin);
+  u8((cfg.host || []).reduce((v, m, i) => v | (m & 3) << (2 * i), 0));  /* USB, Bluetooth 1-3: 0 auto, 1 Windows, 2 Apple */
+  u8(Math.round((cfg.holdMs || 300) / 10)); u8(0);
   cfg.profiles.forEach(p => {
     const nb = nameBytes(p.name);
     for (let i = 0; i < NAME_BYTES; i++) u8(i < nb.length ? nb[i] : 0);
@@ -639,6 +657,10 @@ function encode(cfg) {
         });
       });
     });
+    p.layers.forEach((L, li) => L.forEach((slot, s) => {
+      const a = slot.keyHold && slot.keyHold[0];
+      if (a && a.t !== A.NONE) entries.push([li | 0x40, s, 0, 0, a]);
+    }));
     u16(entries.length);
     entries.forEach(e => { u8(e[0]); u8(e[1]); u8(e[2]); u8(e[3]); u8(e[4].t); u8(e[4].a); u8(e[4].b); u8(e[4].c); });
   });
@@ -661,7 +683,8 @@ function decode(bytes) {
   const unrule = v => (v === 0xFF ? -1 : v);
   const cfg = {
     startProfile: bytes[6], usbRule: unrule(bytes[7]),
-    bleRule: [unrule(bytes[8]), unrule(bytes[9]), unrule(bytes[10])], sleepMin: bytes[12], profiles: [],
+    bleRule: [unrule(bytes[8]), unrule(bytes[9]), unrule(bytes[10])], sleepMin: bytes[12],
+    host: [0, 1, 2, 3].map(i => (bytes[13] >> (2 * i)) & 3).map(m => (m === 3 ? 0 : m)), holdMs: (bytes[14] || 30) * 10, profiles: [],
   };
   let o = 16;
   for (let pi = 0; pi < np; pi++) {
@@ -679,6 +702,11 @@ function decode(bytes) {
     [true, false].forEach(wild => {
       ents.forEach(e => {
         if ((e[1] === 255) !== wild) return;
+        if (e[0] & 0x40) {
+          const l = e[0] & 0x3F, a = e[4] === A.NONE ? null : { t: e[4], a: e[5], b: e[6], c: e[7] };
+          if (l < N_LAYERS) for (let s = 0; s < N_SLOTS; s++) if (wild || s === e[1]) p.layers[l][s].keyHold[0] = a ? Object.assign({}, a) : null;
+          return;
+        }
         const k = KINDS[e[2]]; if (!k || e[0] >= N_LAYERS || e[3] >= k.inputs.length) return;
         const a = e[4] === A.NONE ? null : { t: e[4], a: e[5], b: e[6], c: e[7] };
         if (wild) { for (let s = 0; s < N_SLOTS; s++) p.layers[e[0]][s][k.key][e[3]] = a ? Object.assign({}, a) : null; }
@@ -704,7 +732,7 @@ function fromFileJSON(text) {
   return decode(b64dec(j.data));
 }
 function profileToFileJSON(p) {
-  const one = { startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], sleepMin: 15, profiles: [p] };
+  const one = { startProfile: 0, usbRule: -1, bleRule: [-1, -1, -1], host: [0, 0, 0, 0], holdMs: 300, sleepMin: 15, profiles: [p] };
   return JSON.stringify({ format: 'nb2-profile', version: FORMAT_VERSION, name: p.name, data: b64enc(encode(one)) }, null, 1);
 }
 function profileFromFileJSON(text) {
@@ -733,8 +761,8 @@ const M = window.Nb2;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
-const LAYER_NAMES = ['基本', 'レイヤー1', 'レイヤー2', 'レイヤー3'];
-const VERSION = '1.3.0';
+const LAYER_NAMES = ['ふだん', 'レイヤー1', 'レイヤー2', 'レイヤー3'];
+const VERSION = '1.6.0';
 
 /* ---------- small storage (per browser; may be unavailable) ---------- */
 const store = {
@@ -760,7 +788,8 @@ function guessOs() {
   return 'win';
 }
 const isIOS = () => /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const HAS_USB = 'serial' in navigator, HAS_BLE = 'bluetooth' in navigator;
+const VIA_FILE = isIOS() || /Android/i.test(navigator.userAgent);   /* phones and tablets: a file on the keyboard's own USB drive */
+const HAS_USB = 'serial' in navigator;
 
 /* ---------- app state ---------- */
 const S = {
@@ -830,9 +859,30 @@ function cspPresets(os, layout) {
     ['元に戻す', K_(29, C)], ['やり直し', K_(28, C)], ['保存', K_(22, C)],
   ];
 }
+/* CLIP STUDIO PAINT, Simple Mode: fixed shortcuts, as listed in the app (iPad, Ver. of 2027-01) */
+function simplePresets(os, layout) {
+  const C = (os === 'mac' || os === 'ipad') ? 8 : 1;
+  const lb = layout === 'us' ? 47 : 48, rb = layout === 'us' ? 48 : 50;
+  return [
+    ['取り消し', K_(93)], ['やり直し', K_(94)], ['描画色と透明色', K_(6)], ['メインとサブの色', K_(27)],
+    ['ブラシを小さく', K_(lb)], ['ブラシを大きく', K_(rb)], ['不透明度を下げる', K_(lb, C)], ['不透明度を上げる', K_(rb, C)],
+    ['前のツール', K_(91)], ['次のツール', K_(99)], ['移動・変形', K_(95)], ['複数参照 ON/OFF', K_(39)],
+    ['左回転', K_(96)], ['右回転', K_(97)], ['ズームイン', K_(87)], ['ズームアウト', K_(86)],
+    ['全体表示', K_(98)], ['100%', K_(39, C | 4)], ['表示位置をリセット', K_(85)], ['左右反転表示', K_(84)],
+    ['レイヤーを追加', K_(17, C | 2)], ['フォルダーを追加', K_(10, C)], ['統合レイヤーを追加', K_(8, C | 2)], ['レイヤーをクリア', K_(76)],
+    ['クリッピング', K_(10, C | 4)], ['下のレイヤーと結合', K_(8, C)], ['上のレイヤーを選択', K_(rb, 4)], ['下のレイヤーを選択', K_(lb, 4)],
+    ['すべてを選択', K_(4, C)], ['選択範囲を解除', K_(7, C)], ['選択範囲を反転', K_(12, C | 2)],
+    ['切り取り', K_(59)], ['コピー', K_(60)], ['貼り付け', K_(61)], ['切り取り＋貼り付け', K_(27, C | 2)], ['コピー＋貼り付け', K_(6, C | 2)],
+    ['保存', K_(92)], ['CLIP STUDIO 画面へ', K_(20, C | 2)],
+  ];
+}
 const COMMON_KEYS = [['Enter', 40], ['Esc', 41], ['スペース', 44], ['Backspace', 42], ['Delete', 76], ['Tab', 43], ['↑', 82], ['↓', 81], ['←', 80], ['→', 79]];
 function friendly(a) {
   if (!a) return '';
+  if (/シンプル/.test((prof() || {}).name || '')) {   /* its names hold for Ctrl and for Command */
+    const q = simplePresets('win', S.prefs.layout).find(x => M.sameAct(x[1], a)) || simplePresets('ipad', S.prefs.layout).find(x => M.sameAct(x[1], a));
+    if (q) return q[0];
+  }
   const p = osPresets(S.prefs.os).find(x => M.sameAct(x[1], a)) || (/clip|クリスタ/i.test((prof() || {}).name || '') && cspPresets(S.prefs.os, S.prefs.layout).find(x => M.sameAct(x[1], a)));
   return p ? p[0] : '';
 }
@@ -847,6 +897,16 @@ function effective(slot, kind, input, layer) {
   for (let l = layer; l >= 0; l--) {
     const a = prof().layers[l][slot][kind][input];
     if (a && a.t !== M.A.NONE) return { a: a, from: l };
+  }
+  return { a: null, from: 0 };
+}
+
+/* the held action of a key: from the topmost layer that says anything about it, like the firmware */
+function effectiveHold(slot, layer) {
+  for (let l = layer; l >= 0; l--) {
+    const o = prof().layers[l][slot], h = o.keyHold[0], a = o.key[0];
+    if (h && h.t !== M.A.NONE) return { a: h, from: l };
+    if (a && a.t !== M.A.NONE) return { a: null, from: l };
   }
   return { a: null, from: 0 };
 }
@@ -872,7 +932,7 @@ function extSide() {
 }
 
 /* ---------- connection: Web Serial ---------- */
-/* lines in, lines out: the same commands over USB and Bluetooth */
+/* lines in, lines out */
 class LineDevice {
   constructor() { this.buf = ''; this.collector = null; this.queue = Promise.resolve(); this.closed = false; this.dec = new TextDecoder(); }
   feed(bytes) {
@@ -968,43 +1028,6 @@ class SerialDevice extends LineDevice {
   }
 }
 
-/* Bluetooth: Web Bluetooth (Chrome / Edge, Chrome on Android, Bluefy on iPad).  Nordic UART layout. */
-const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
-const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
-const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-class BleDevice extends LineDevice {
-  constructor(dev) { super(); this.dev = dev; this.via = 'ble'; this.timeout = 8000; this.wq = Promise.resolve(); this.enc = new TextEncoder(); }
-  async open() {
-    this.dev.addEventListener('gattserverdisconnected', () => this.lost());
-    const server = await this.dev.gatt.connect();
-    const svc = await server.getPrimaryService(NUS);
-    this.rx = await svc.getCharacteristic(NUS_RX);
-    this.tx = await svc.getCharacteristic(NUS_TX);
-    this.tx.addEventListener('characteristicvaluechanged', e => {
-      const v = e.target.value;
-      this.feed(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
-    });
-    await this.tx.startNotifications();   /* the keyboard asks for pairing here the first time */
-  }
-  writeRaw(s) {
-    const b = this.enc.encode(s);
-    const job = async () => {
-      for (let i = 0; i < b.length; i += 20) {   /* 20 bytes always fits, whatever the radio settings */
-        const part = b.slice(i, i + 20);
-        if (this.rx.writeValueWithResponse) await this.rx.writeValueWithResponse(part);
-        else await this.rx.writeValue(part);
-      }
-    };
-    const p = this.wq.then(job, job);
-    this.wq = p.catch(() => {});
-    return p;
-  }
-  async close() {
-    this.closed = true;
-    try { if (this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* */ }
-  }
-}
-
 /* pretend keyboard, for trying the page without hardware */
 class DemoDevice {
   constructor() {
@@ -1012,7 +1035,7 @@ class DemoDevice {
     this.via = 'demo';
     this.bytes = M.encode(M.defaultConfig());
     this.state = { fw: VERSION + '（お試し）', proto: 1, via: 'demo', profile: 0, layer: 0, usb: 1, bleSlot: 0, ble: 0, out: 'usb', outPref: 0,
-      ext: 1, extSense: 2, mods: new Array(16).fill(0), tbOk: [], batt: { mv: 3950, pct: 70, chg: 0 } };
+      ext: 1, extSense: 2, mods: new Array(16).fill(0), tbOk: [], batt: { mv: 3950, pct: 70, chg: 0 }, host: { ble: 0, apple: 0, how: 'none', model: '' } };
   }
   async open() {}
   async hello() { return 'NB2 1 demo'; }
@@ -1027,32 +1050,6 @@ class DemoDevice {
     return 'OK';
   }
   async close() {}
-}
-
-async function connectBle() {
-  if (!HAS_BLE) { $('noConnect').hidden = false; $('noConnect').scrollIntoView({ behavior: 'smooth' }); return; }
-  let dev;
-  try { dev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'Nb.2' }, { namePrefix: 'ModKB' }], optionalServices: [NUS] }); }
-  catch (e) {
-    if (e && e.name === 'NotFoundError') toast('キーボードが選ばれませんでした。キーボードの電源が入っているか、近くにあるかを確かめてください。', 6000);
-    else toast('Bluetooth が使えません（' + (e && e.message || e) + '）。機器の Bluetooth がオンか確かめてください。', 7000);
-    return;
-  }
-  const d = new BleDevice(dev);
-  toast('つないでいます…（はじめてのときは、ペアリングの確認が出ます）', 8000);
-  try { await d.open(); }
-  catch (e) {
-    await d.close();
-    toast('Bluetooth でつなげませんでした（' + (e && e.message || e) + '）。ペアリングの確認が出たら「ペアリング」を押してから、もう一度試してください。', 9000);
-    return;
-  }
-  try { await d.hello(); }
-  catch (e) {
-    await d.close();
-    toast('返事がありません。キーボードのファームウェアが 1.1.0 以上か確かめてください（Bluetooth で設定するには 1.1.0 以上が必要です）。', 8000);
-    return;
-  }
-  await attach(d);
 }
 
 async function connectSerial() {
@@ -1100,7 +1097,7 @@ async function attach(d) {
     S.synced = bytes;
     S.prof = Math.min(S.info.profile || 0, S.cfg.profiles.length - 1);
     if (d.cmd && !d.demo) await d.cmd('LIVE 1');
-    toast(d.demo ? 'お試しモードです。書き込みはこの画面の中だけで行われます。' : (d.via === 'ble' ? 'Bluetooth でつながりました' : 'USB でつながりました'));
+    toast(d.demo ? 'お試しモードです。書き込みはこの画面の中だけで行われます。' : 'USB でつながりました');
   } catch (e) {
     toast('キーボードから設定を読めませんでした（' + e.message + '）', 6000);
   }
@@ -1131,7 +1128,8 @@ async function writeToKeyboard() {
     S.info = await S.dev.info();
     toast('書き込みました。すぐに使えます。');
   } catch (e) {
-    toast('書き込めませんでした（' + e.message + '）。ケーブルを確かめて、もう一度押してください。', 6000);
+    if (/layer/.test(e.message)) toast('このキーボードのファームウェアは「長押し」に対応していません。ファームウェアを 1.5.0 以降にしてください（説明書の 2）。', 9000);
+    else toast('書き込めませんでした（' + e.message + '）。ケーブルを確かめて、もう一度押してください。', 6000);
   }
   afterEdit(true);
 }
@@ -1170,22 +1168,25 @@ function renderStatus() {
   if (!d) {
     $('stText').textContent = 'キーボードにつながっていません';
     $('btnConnect').textContent = 'USB でつなぐ';
-    $('btnConnect').hidden = !HAS_USB;
-    $('btnBle').hidden = !HAS_BLE;
+    $('btnConnect').hidden = !HAS_USB || isIOS();
     $('btnDisc').hidden = true;
     $('btnDemo').hidden = false;
     return;
   }
   $('btnConnect').hidden = true;
-  $('btnBle').hidden = true;
   $('btnDisc').hidden = false;
   $('btnDemo').hidden = true;
   const i = S.info || {};
   const parts = [];
-  parts.push(d.demo ? 'お試しモード' : (d.via === 'ble' ? 'Bluetooth でつながっています' : 'USB でつながっています'));
+  parts.push(d.demo ? 'お試しモード' : 'USB でつながっています');
   if (i.names && i.names[i.profile] != null) parts.push('使用中:「' + i.names[i.profile] + '」');
-  if (i.out) parts.push({ usb: 'USB で送信', ble: 'Bluetooth ' + ((i.bleSlot || 0) + 1) + ' で送信', none: '送り先なし' }[i.out]);
-  if (i.batt) parts.push('電池 ' + i.batt.pct + '%' + (i.batt.chg ? '（充電中）' : ''));
+  if (i.out) parts.push({ usb: 'USB で送信', ble: 'Bluetooth で送信', none: '送り先なし' }[i.out]);
+  if (i.batt) parts.push('電池 ' + i.batt.pct + '%' + ['', '（充電中）', '（充電完了）'][i.batt.chg || 0]);
+  const o = i.host;
+  if (o && (o.ble || i.usb)) {
+    const why = { set: '手動', name: '自動', ancs: '自動・通知機能で判定', before: '自動・前回の記録', looking: '確認中', none: '自動' }[o.how] || '自動';
+    parts.push((o.ble ? 'Bluetooth の相手: ' : 'USB の相手: ') + (o.apple ? 'Apple（⌘）' : 'Windows など（Ctrl）') + (o.model ? ' ' + o.model : '') + '［' + why + '］');
+  }
   $('stText').innerHTML = parts.map((p, k) => k ? '<span class="pill">' + esc(p) + '</span>' : esc(p)).join(' ');
 }
 
@@ -1236,7 +1237,7 @@ function renderLayers() {
   });
   $('layerHint').textContent = S.layer === 0
     ? 'ふだんの動きです。「レイヤー」は、決めたキーを押している間だけ変わる「もう1つの面」です（キーが足りないときに便利）。'
-    : LAYER_NAMES[S.layer] + 'の画面です。空いているところは「基本」と同じ動きになります（薄い文字）。このレイヤーに切り替えるには、どれかのキーを「特別 → レイヤー" + S.layer + "」にしてください。';
+    : LAYER_NAMES[S.layer] + 'の画面です。空いているところは「ふだん」と同じ動きになります（薄い文字）。このレイヤーに切り替えるには、どれかのキーを「特別 → レイヤー" + S.layer + "」にしてください。';
 }
 
 function slotFace(slot) {
@@ -1249,6 +1250,8 @@ function slotFace(slot) {
     const e = effective(slot, 'key', 0, S.layer);
     const dim = !e.a || e.from !== S.layer;
     html += '<span class="act' + (dim ? ' dim' : '') + '">' + esc(e.a ? (friendly(e.a) || M.describe(e.a, dopts())) : '（なし）') + '</span>';
+    const ho = effectiveHold(slot, S.layer);
+    if (ho.a) html += '<span class="hold' + (ho.from !== S.layer ? ' dim' : '') + '">長: ' + esc(friendly(ho.a) || M.describe(ho.a, dopts()).replace('（押している間）', '')) + '</span>';
   } else {
     const st = prof().slots[slot];
     if ((kind === 'tb' && st.tbMode !== 2) || (kind === 'jog' && st.jogMode !== 2)) {
@@ -1339,9 +1342,18 @@ function renderEditor() {
   h += '<div class="inputs" style="margin-top:14px">' + k.inputs.map((n, i) => {
     const a = prof().layers[S.layer][slot][kind][i];
     const e = effective(slot, kind, i, S.layer);
-    const txt = a && a.t !== M.A.NONE ? label(a) : (S.layer > 0 && e.a ? '基本と同じ: ' + label(e.a) : (S.layer > 0 ? '（基本と同じ）' : '（なし）'));
-    return '<div class="inp' + (dirMode ? '' : ' dim') + '"><span class="lab">' + esc(n) + '</span><button data-input="' + i + '" class="' + (a && a.t ? '' : 'empty') + '">' + esc(txt) + '</button></div>';
-  }).join('') + '</div>';
+    const txt = a && a.t !== M.A.NONE ? label(a) : (S.layer > 0 && e.a ? 'ふだんと同じ: ' + label(e.a) : (S.layer > 0 ? '（ふだんと同じ）' : '（なし）'));
+    return '<div class="inp' + (dirMode ? '' : ' dim') + '"><span class="lab">' + esc(kind === 'key' ? '短押し' : n) + '</span><button data-input="' + i + '" class="' + (a && a.t ? '' : 'empty') + '">' + esc(txt) + '</button></div>';
+  }).join('');
+  if (kind === 'key') {
+    const own = prof().layers[S.layer][slot].keyHold[0], ho = effectiveHold(slot, S.layer);
+    h += '<div class="inp"><span class="lab">長押し</span><button data-hold="1" class="' + (own ? '' : 'empty') + '">' +
+      esc(own ? label(own) : ho.a ? 'ふだんと同じ: ' + label(ho.a) : '（なし）') + '</button></div>';
+  }
+  h += '</div>';
+  if (kind === 'key') h += '<p class="hint">' + (effectiveHold(slot, S.layer).a
+    ? '短く押すと「短押し」（指を離したときに動きます）、' + (S.cfg.holdMs / 1000) + '秒以上押すと「長押し」になります。長押しの動きは、離すまで続きます。'
+    : '「長押し」を決めると、1つのキーに2つの動きを入れられます。決めないキーは、押した瞬間に動き、押している間ずっと続きます。') + '</p>';
   if (!dirMode) h += '<p class="hint">上下左右の割り当ては「上下左右に割り当て」を選んだときに使います。</p>';
   if (kind !== 'key') h += '<div class="row" style="margin-top:12px"><button class="small" id="btnCopyAll">この' + esc(k.name) + 'の設定を全部の穴にコピー</button></div>';
   h += '<div class="live-line" id="liveLine">' + (S.dev && !S.dev.demo ? 'キーボードのキーを押すと、その場所が選ばれます。' : '') + '</div>';
@@ -1354,6 +1366,7 @@ function renderEditor() {
     renderBoardAndEditorFor(slot, M.KINDS[+b.dataset.kind].key);
   });
   ed.querySelectorAll('[data-input]').forEach(b => b.onclick = () => openPicker(slot, kind, +b.dataset.input));
+  ed.querySelectorAll('[data-hold]').forEach(b => b.onclick = () => openPicker(slot, 'keyHold', 0));
   ed.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
     if (kind === 'tb') st.tbMode = +b.dataset.mode; else st.jogMode = +b.dataset.mode;
     afterEdit();
@@ -1383,15 +1396,27 @@ function renderBoardAndEditorFor() { renderBoard(); renderEditor(); }
 function renderRules() {
   const box = $('rules');
   const opts = sel => '<option value="-1">切り替えない</option>' + S.cfg.profiles.map((p, i) => '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
-  const items = [['USB でつないだとき', 'usb', S.cfg.usbRule], ['Bluetooth 1 でつないだとき', 'b0', S.cfg.bleRule[0]],
-    ['Bluetooth 2 でつないだとき', 'b1', S.cfg.bleRule[1]], ['Bluetooth 3 でつないだとき', 'b2', S.cfg.bleRule[2]]];
-  let h = items.map(it => '<div class="rule"><label for="r_' + it[1] + '">' + it[0] + '</label><select id="r_' + it[1] + '" data-rule="' + it[1] + '">' + opts(it[2]) + '</select></div>').join('');
+  const items = [['USB でつないだとき', 'usb', S.cfg.usbRule], ['Bluetooth でつないだとき', 'b0', S.cfg.bleRule[0]]];
+  const kinds = (sel, usb) => [[0, usb ? '自動（Ctrl のまま）' : '自動で見分ける'], [1, 'Windows・Android（Ctrl）'], [2, 'iPhone・iPad・Mac（⌘）']]
+    .map(x => '<option value="' + x[0] + '"' + (x[0] === sel ? ' selected' : '') + '>' + x[1] + '</option>').join('');
+  let h = items.map((it, k) => '<div class="rule"><label for="r_' + it[1] + '">' + it[0] + '</label><select id="r_' + it[1] + '" data-rule="' + it[1] + '">' + opts(it[2]) + '</select>' +
+    '<label for="h_' + it[1] + '">相手の種類（Ctrl と ⌘）</label><select style="margin-top:4px" id="h_' + it[1] + '" data-host="' + k + '">' + kinds((S.cfg.host || [])[k] || 0, k === 0) + '</select></div>').join('');
+  h += '<p class="hint" style="grid-column:1/-1;margin:0">相手が iPhone・iPad・Mac のときは、Ctrl を ⌘ に変えて送ります。⌘ で作ったキーはそのままです。USB では見分けられないので、Mac などにつなぐときは手で選んでください（ファームウェア 1.4.3 以降）。</p>';
   h += '<div class="rule"><label for="r_sleep">さわらないときのスリープ（電池のときだけ）</label><select id="r_sleep">' +
     [[0, 'しない'], [5, '5分'], [10, '10分'], [15, '15分'], [30, '30分'], [60, '60分']].map(x => '<option value="' + x[0] + '"' + (x[0] === S.cfg.sleepMin ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div>';
+  h += '<div class="rule"><label for="r_hold">長押しと見なす長さ</label><select id="r_hold">' +
+    [[200, '0.2秒（すばやく）'], [300, '0.3秒（ふつう）'], [400, '0.4秒'], [500, '0.5秒（ゆっくり）'], [800, '0.8秒']].concat([200, 300, 400, 500, 800].includes(S.cfg.holdMs) ? [] : [[S.cfg.holdMs, S.cfg.holdMs / 1000 + '秒']])
+      .map(x => '<option value="' + x[0] + '"' + (x[0] === S.cfg.holdMs ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div>';
   box.innerHTML = h;
+  $('r_hold').onchange = e => { S.cfg.holdMs = +e.target.value; afterEdit(); };
   box.querySelectorAll('[data-rule]').forEach(s => s.onchange = () => {
     const v = +s.value, r = s.dataset.rule;
     if (r === 'usb') S.cfg.usbRule = v; else S.cfg.bleRule[+r.slice(1)] = v;
+    afterEdit();
+  });
+  box.querySelectorAll('[data-host]').forEach(s => s.onchange = () => {
+    S.cfg.host = [0, 1, 2, 3].map(i => (S.cfg.host || [])[i] || 0);
+    S.cfg.host[+s.dataset.host] = +s.value;
     afterEdit();
   });
   $('r_sleep').onchange = e => { S.cfg.sleepMin = +e.target.value; afterEdit(); };
@@ -1401,7 +1426,7 @@ function renderSaveBar() {
   const dirty = isDirty();
   const w = $('btnWrite');
   w.disabled = !S.dev || !dirty;
-  const viaDrive = !S.dev && !HAS_USB && !HAS_BLE;   /* iPad: Safari, Chrome, Brave ... */
+  const viaDrive = !S.dev && VIA_FILE;
   w.hidden = viaDrive; $('btnDrive').hidden = !viaDrive;
   const s = $('saveState');
   s.className = '';
@@ -1426,7 +1451,7 @@ function afterEdit(noDirtyMark) {
 
 /* ---------- action picker ---------- */
 const PK = { target: null, action: null, tab: 'common', mods: 0 };
-const PK_TABS = [['common', 'よく使う'], ['press', 'キーを押して入力'], ['keys', 'キー一覧'], ['media', '音量・再生'], ['mouse', 'マウス'], ['special', '特別']];
+const PK_TABS = [['common', 'よく使う'], ['press', 'キーを押して入力'], ['keys', 'キー一覧'], ['media', '音量・再生・iPad'], ['mouse', 'マウス'], ['special', '特別']];
 
 function openPicker(slot, kind, input) {
   const cur = prof().layers[S.layer][slot][kind][input];
@@ -1435,9 +1460,9 @@ function openPicker(slot, kind, input) {
   PK.mods = cur && cur.t === M.A.KEY ? cur.a : 0;
   PK.tab = cur && cur.t === M.A.KEY ? (friendly(cur) ? 'common' : 'keys') : cur && cur.t === M.A.MEDIA ? 'media' :
     cur && [M.A.MOUSE_BTN, M.A.MOUSE_MOVE, M.A.SCROLL].includes(cur.t) ? 'mouse' : cur && cur.t > M.A.SCROLL ? 'special' : 'common';
-  const k = M.KINDS.find(x => x.key === kind);
-  $('pkTitle').textContent = M.SLOTS[slot].name + (k.inputs.length > 1 ? '「' + k.inputs[input] + '」' : '') + ' の動き（' + LAYER_NAMES[S.layer] + '）';
-  $('pkClear').textContent = S.layer > 0 ? '基本と同じにする' : '空にする';
+  const k = M.KINDS.find(x => x.key === kind) || { inputs: [''] };
+  $('pkTitle').textContent = M.SLOTS[slot].name + (kind === 'keyHold' ? '「長押し」' : kind === 'key' ? '「短押し」' : k.inputs.length > 1 ? '「' + k.inputs[input] + '」' : '') + ' の動き（' + LAYER_NAMES[S.layer] + '）';
+  $('pkClear').textContent = S.layer > 0 ? 'ふだんと同じにする' : '空にする';
   $('picker').classList.add('open');
   renderPicker();
   setTimeout(() => $('pkOk').focus(), 30);
@@ -1446,7 +1471,7 @@ function closePicker() { $('picker').classList.remove('open'); }
 function setPk(a) { PK.action = a; renderPkPreview(); renderPkBody(); }
 function renderPkPreview() {
   const a = PK.action;
-  $('pkPreview').innerHTML = esc(a ? label(a) : (PK.target && PK.target.layer > 0 ? '（基本と同じ）' : '（なし）')) + ' <small>← 決定でこれになります</small>';
+  $('pkPreview').innerHTML = esc(a ? label(a) : (PK.target && PK.target.layer > 0 ? '（ふだんと同じ）' : '（なし）')) + ' <small>← 決定でこれになります</small>';
 }
 function renderPicker() {
   $('pkTabs').innerHTML = PK_TABS.map(t => '<button class="tab' + (t[0] === PK.tab ? ' on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('');
@@ -1480,6 +1505,8 @@ function renderPkBody() {
     h += '<div class="group"><h3>CLIP STUDIO PAINT（はじめのショートカット）</h3><div class="presets">' +
       cspPresets(S.prefs.os, S.prefs.layout).map((p, i) => '<button data-pre="c' + i + '" class="' + (isA(p[1]) ? 'primary' : '') + '">' + esc(p[0]) + '<small>' + esc(M.describe(p[1], dopts())) + '</small></button>').join('') + '</div>' +
       '<p class="hint">CLIP STUDIO PAINT でショートカットを変えている場合は、その組み合わせを「キーを押して入力」で入れてください。</p></div>';
+    h += '<div class="group"><h3>CLIP STUDIO PAINT シンプルモード（タブレット・スマホ）</h3><div class="presets">' +
+      simplePresets(S.prefs.os, S.prefs.layout).map((p, i) => '<button data-pre="s' + i + '" class="' + (isA(p[1]) ? 'primary' : '') + '">' + esc(p[0]) + '<small>' + esc(M.describe(p[1], dopts())) + '</small></button>').join('') + '</div></div>';
     h += '<div class="group"><h3>よく使うキー</h3><div class="keys">' + COMMON_KEYS.map(k => '<button data-key="' + k[1] + '" class="' + (isA(M.act.key(k[1])) ? 'on' : '') + '">' + esc(k[0]) + '</button>').join('') + '</div></div>';
     h += '<p class="hint">ほかの機器用のショートカットは、画面上の「使う機器」を切り替えると出ます。</p>';
   } else if (PK.tab === 'press') {
@@ -1495,7 +1522,8 @@ function renderPkBody() {
         '<button data-key="' + k[0] + '" class="' + (a && a.t === M.A.KEY && a.b === k[0] ? 'on' : '') + '">' + esc(k[L]) + '</button>').join('') + '</div></div>';
     });
   } else if (PK.tab === 'media') {
-    h += '<div class="keys">' + M.MEDIA.map(m => '<button data-media="' + m[0] + '" class="' + (isA(M.act.media(m[0])) ? 'on' : '') + '">' + esc(m[1]) + '</button>').join('') + '</div>';
+    h += '<div class="keys">' + M.MEDIA.map(m => '<button data-media="' + m[0] + '" class="' + (isA(M.act.media(m[0])) ? 'on' : '') + '">' + esc(m[1]) + '</button>').join('') + '</div>' +
+      '<p class="hint">「画面キーボード（iPad）」は、iPhone・iPad で文字を打つ場所を選んでいるときに、画面のキーボードを出したり、しまったりします。</p>';
   } else if (PK.tab === 'mouse') {
     h += '<div class="group"><h3>ボタン</h3><div class="keys">' + M.MOUSE_BUTTONS.map(m => '<button data-mb="' + m[0] + '" class="' + (isA(M.act.mbtn(m[0])) ? 'on' : '') + '">' + esc(m[1]) + '</button>').join('') + '</div></div>';
     h += '<div class="group"><h3>スクロール</h3><div class="keys">' +
@@ -1513,14 +1541,13 @@ function renderPkBody() {
       S.cfg.profiles.map((p, i) => '<button data-sp="p' + i + '" class="' + (isA(M.act.profile(i)) ? 'on' : '') + '">「' + esc(p.name) + '」</button>').join('') +
       '<button data-sp="pn" class="' + (isA(M.act.profileNext()) ? 'on' : '') + '">次へ</button><button data-sp="pp" class="' + (isA(M.act.profilePrev()) ? 'on' : '') + '">前へ</button></div>' +
       '<p class="hint">切り替えると、本体の LED がプロファイルの番号の回数だけ光ります。</p></div>';
-    h += '<div class="group"><h3>つなぎ先</h3><div class="keys">' + [0, 1, 2].map(i => '<button data-sp="b' + i + '" class="' + (isA(M.act.bt(i)) ? 'on' : '') + '">Bluetooth ' + (i + 1) + '</button>').join('') +
-      '<button data-sp="ou" class="' + (isA(M.act.outUsb()) ? 'on' : '') + '">USB を優先</button><button data-sp="ob" class="' + (isA(M.act.outBle()) ? 'on' : '') + '">Bluetooth を優先</button>' +
+    h += '<div class="group"><h3>つなぎ先</h3><div class="keys">' + '<button data-sp="ou" class="' + (isA(M.act.outUsb()) ? 'on' : '') + '">USB を優先</button><button data-sp="ob" class="' + (isA(M.act.outBle()) ? 'on' : '') + '">Bluetooth を優先</button>' +
       '<button data-sp="ot" class="' + (isA(M.act.outToggle()) ? 'on' : '') + '">USB / Bluetooth 切り替え</button><button data-sp="bc" class="' + (isA(M.act.btClear()) ? 'on' : '') + '">ペアリングを全部消す</button></div></div>';
     h += '<div class="group"><h3>そのほか</h3><div class="keys"><button data-sp="x" class="' + (isA(M.act.block()) ? 'on' : '') + '">何もしない（下のレイヤーも使わない）</button></div></div>';
   }
   body.innerHTML = h;
   body.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => {
-    const id = b.dataset.pre, list = id[0] === 'o' ? osPresets(S.prefs.os) : cspPresets(S.prefs.os, S.prefs.layout);
+    const id = b.dataset.pre, list = id[0] === 'o' ? osPresets(S.prefs.os) : id[0] === 's' ? simplePresets(S.prefs.os, S.prefs.layout) : cspPresets(S.prefs.os, S.prefs.layout);
     const p = list[+id.slice(1)][1];
     PK.mods = p.t === M.A.KEY ? p.a : 0;
     setPk(clone(p));
@@ -1571,7 +1598,7 @@ function fixProfileRefs(removed) {
   const fix = v => (v === removed ? -1 : v > removed ? v - 1 : v);
   S.cfg.usbRule = fix(S.cfg.usbRule);
   S.cfg.bleRule = S.cfg.bleRule.map(fix);
-  S.cfg.profiles.forEach(p => p.layers.forEach(L => L.forEach(slot => M.KINDS.forEach(k => {
+  S.cfg.profiles.forEach(p => p.layers.forEach(L => L.forEach(slot => M.KINDS.concat([{ key: 'keyHold' }]).forEach(k => {
     slot[k.key] = slot[k.key].map(a => {
       if (!a || a.t !== M.A.PROFILE || a.a !== 0) return a;
       if (a.b === removed) return null;
@@ -1611,7 +1638,6 @@ function bind() {
   $('ver').textContent = 'v' + VERSION;
   showSupportBanner();
   $('btnConnect').onclick = connectSerial;
-  $('btnBle').onclick = connectBle;
   $('btnDisc').onclick = () => disconnect();
   $('selOs').innerHTML = Object.keys(OS_NAMES).map(k => '<option value="' + k + '">' + OS_NAMES[k] + '</option>').join('');
   $('btnDemo').onclick = async () => { const d = new DemoDevice(); await attach(d); };
@@ -1701,13 +1727,6 @@ function bind() {
       toast('「' + p.name + '」を追加しました');
     } catch (err) { toast('読めませんでした: ' + err.message, 5000); }
   };
-  document.querySelectorAll('[data-bt]').forEach(b => b.onclick = async () => {
-    if (!S.dev) { toast('先にキーボードにつないでください'); return; }
-    const n = +b.dataset.bt + 1;
-    if (S.dev.via === 'ble' && !confirm('Bluetooth でつないでいるときに番号を変えると、この画面との接続も切れます（今の機器とのつながりも切れます）。続けますか？')) return;
-    try { await S.dev.cmd('BT ' + b.dataset.bt, 3000); } catch (e) { /* the link may close */ }
-    toast('Bluetooth ' + n + ' にしました。新しい機器なら、その機器の Bluetooth 設定で「Nb.2-' + n + '」を選んでください。', 7000);
-  });
   $('btnFactory').onclick = async () => {
     if (!S.dev) { toast('先にキーボードにつないでください'); return; }
     if (!confirm('キーボードの設定を、はじめの状態に戻しますか？（今の設定をファイルに保存しておくと安心です）')) return;
@@ -1720,7 +1739,6 @@ function bind() {
   };
   $('btnBoot').onclick = async () => {
     if (!S.dev || S.dev.demo) { toast('先にキーボードにつないでください'); return; }
-    if (S.dev.via === 'ble') { toast('ファームウェアの更新は、パソコンと USB でつないで行います。', 6000); return; }
     if (!confirm('ファームウェア更新モードにします。キーボードはいったん使えなくなり、パソコンに「XIAO-SENSE」などのドライブが出ます。続けますか？')) return;
     try { await S.dev.cmd('BOOT', 1500); } catch (e) { /* it restarts */ }
     await disconnect();
@@ -1746,17 +1764,14 @@ function bind() {
 }
 function showSupportBanner() {
   const b = $('noConnect');
-  if (HAS_USB || HAS_BLE) { b.hidden = true; return; }
+  if (!VIA_FILE && HAS_USB) { b.hidden = true; return; }
   b.hidden = false;
-  if (isIOS()) {
+  if (VIA_FILE) {
     b.className = 'banner info';
-    b.innerHTML = '<b>iPad では、USB ケーブルで書き込めます（アプリはいりません）。</b><ol style="margin:6px 0 6px 1.4em;padding:0">' +
-      '<li>キーボードの<b>手前・右のキーを押したまま</b>、USB ケーブルを iPad につなぐ。LED が 3 回光ったら指を離す</li>' +
+    b.innerHTML = '<b>スマホ・タブレットでは、ファイルをケーブルで入れて書き込みます（アプリはいりません）。</b><ol style="margin:6px 0 6px 1.4em;padding:0">' +
+      '<li>キーボードの<b>手前・右のキーを押したまま</b>、USB ケーブルでつなぐ。光が 3 回光ったら指を離す</li>' +
       '<li>下の図でキーを選び、動きを変える（今の設定から始めるときは「ファイルを開く」→「NB2」の <b>NOW.NB2</b>）</li>' +
-      '<li>「<b>書き込み用ファイルを作る</b>」→「<b>"ファイル"に保存</b>」→「<b>NB2</b>」を選んで保存。LED が 5 回光ったら完了</li></ol>' +
-      'ファームウェア 1.3.0 以降で使えます。無料アプリ「Bluefy」でこのページを開くと、Bluetooth でも設定できます。';
-  } else if (/Android/i.test(navigator.userAgent)) {
-    b.innerHTML = '<b>このブラウザではキーボードにつなげません。</b> Android では <b>Google Chrome</b>（最新版）でこのページを開いてください。';
+      '<li>「<b>書き込み用ファイルを作る</b>」を押し、「<b>NB2</b>」に保存する（iPhone・iPad は「"ファイル"に保存」→「NB2」）。光が 5 回光ったら完了</li></ol>';
   } else {
     b.innerHTML = '<b>このブラウザではキーボードにつなげません。</b> パソコンの <b>Google Chrome</b> か <b>Microsoft Edge</b> でこのページを開いてください（Safari・Firefox は使えません）。つながなくても、設定を作ってファイルに保存することはできます。';
   }
@@ -1765,7 +1780,7 @@ function fixInsert(at) {
   const fix = v => (v >= at ? v + 1 : v);
   S.cfg.usbRule = S.cfg.usbRule < 0 ? -1 : fix(S.cfg.usbRule);
   S.cfg.bleRule = S.cfg.bleRule.map(v => (v < 0 ? -1 : fix(v)));
-  S.cfg.profiles.forEach(p => p.layers.forEach(L => L.forEach(slot => M.KINDS.forEach(k => {
+  S.cfg.profiles.forEach(p => p.layers.forEach(L => L.forEach(slot => M.KINDS.concat([{ key: 'keyHold' }]).forEach(k => {
     slot[k.key] = slot[k.key].map(a => (a && a.t === M.A.PROFILE && a.a === 0 && a.b >= at ? Object.assign({}, a, { b: a.b + 1 }) : a));
   }))));
 }
